@@ -8,6 +8,18 @@ const { loadNycConfig } = require('@istanbuljs/load-nyc-config');
 const Handlebars = require('handlebars');
 const serialize = require('serialize-javascript');
 const uri = require('fast-uri');
+const { packages } = require('../package-lock.json');
+
+test('all locked cross-spawn copies contain the Windows security fix (GHSA-ghv9-86vm-4v8m)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/cross-spawn$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major < 6 || (major === 6 && minor === 0 && patch < 7) || (major === 7 && minor === 0);
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
 
 // These dependencies belong to Mocha and the lint/configuration toolchain, not
 // the shipped plugin. Keep the advisory fixtures inert: never evaluate them.
