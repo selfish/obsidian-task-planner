@@ -21,6 +21,31 @@ test('all locked cross-spawn copies contain the Windows security fix (GHSA-ghv9-
   assert.deepEqual(affected, []);
 });
 
+test('all locked ws copies meet the patched version for their major (GHSA-37g9-w4hg-h9qr)', () => {
+  const patched = { 5: [2, 8], 6: [2, 7], 7: [5, 14], 8: [23, 0] };
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/ws$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      if (major < 5) return true;
+      const floor = patched[major];
+      return floor && (minor < floor[0] || (minor === floor[0] && patch < floor[1]));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
+test('all locked fast-xml-parser copies contain the validator fix (GHSA-7cfw-w2rf-f3jc)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/fast-xml-parser$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major < 5 || (major === 5 && (minor < 12 || (minor === 12 && patch < 1)));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
 // These dependencies belong to Mocha and the lint/configuration toolchain, not
 // the shipped plugin. Keep the advisory fixtures inert: never evaluate them.
 test('Mocha serializer escapes a bare script terminator at the end of function source', () => {
