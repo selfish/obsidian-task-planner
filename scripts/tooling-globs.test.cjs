@@ -24,6 +24,16 @@ test('no locked glob or minimatch falls in the #295 advisory ranges', () => {
   assert.deepEqual(affected, []);
 });
 
+test('no locked minimatch falls in the GHSA-3924-r96c-gp9w advisory range', () => {
+  const affected = lockedVersions('minimatch')
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major === 11 && minor === 0 && patch >= 6 && patch <= 9;
+    })
+    .map(([path, { version }]) => `${path}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
 test('Istanbul coverage file selection agrees in sync and async globbing', async (t) => {
   const fromJest = createRequire(require.resolve('@jest/transform', { paths: [require.resolve('jest')] }));
   const fromIstanbul = createRequire(fromJest.resolve('babel-plugin-istanbul'));
