@@ -334,24 +334,26 @@ describe("real Obsidian vault smoke", function () {
     }, fixturePath, fixture);
     try {
       await waitForTaskCount(6);
-      await browser.waitUntil(() => browser.execute(() => document.querySelector(".report-container .result-count")?.textContent.includes("4 tasks in 3 periods")), {
-        timeout: 5000,
-        timeoutMsg: "Completed-task report did not group every matching fixture task",
-      });
-
-      const report = await browser.execute(() => ({
-        stats: document.querySelector(".report-container .stats")?.textContent,
-        sections: [...document.querySelectorAll(".report-container .report-section")].map((section) => ({
-          title: section.querySelector(".section-title")?.textContent,
-          count: section.querySelector(".section-count")?.textContent,
-          text: section.querySelector(".section-content")?.textContent,
-        })),
-      }));
+      const expectedTasks = ["Historical completion", "Future completion", "Future due only", "Missing completion"];
+      let report;
+      // Group counts can render before Obsidian finishes rendering the Markdown in each task row.
+      await browser.waitUntil(async () => {
+        report = await browser.execute(() => ({
+          resultCount: document.querySelector(".report-container .result-count")?.textContent,
+          stats: document.querySelector(".report-container .stats")?.textContent,
+          sections: [...document.querySelectorAll(".report-container .report-section")].map((section) => ({
+            title: section.querySelector(".section-title")?.textContent,
+            count: section.querySelector(".section-count")?.textContent,
+            text: section.querySelector(".section-content")?.textContent ?? "",
+          })),
+        }));
+        return report.resultCount?.includes("4 tasks in 3 periods") && expectedTasks.every((text) => report.sections.some((section) => section.text.includes(text)));
+      }, { timeout: 5000, timeoutMsg: "Completed-task report did not group and render every matching fixture task" });
       assert.match(report.stats, /4 total.*3 completed.*1 canceled/);
       assert.equal(report.sections.reduce((total, section) => total + Number(section.count), 0), 4);
       assert.ok(report.sections.some((section) => section.title === "Future completion date" && section.count === "1" && section.text.includes("Future completion")));
       assert.ok(report.sections.some((section) => section.title === "No completion date" && section.count === "2" && section.text.includes("Future due only") && section.text.includes("Missing completion")));
-      for (const text of ["Historical completion", "Future completion", "Future due only", "Missing completion"]) {
+      for (const text of expectedTasks) {
         assert.equal(report.sections.filter((section) => section.text.includes(text)).length, 1, `${text} was not displayed exactly once`);
       }
       assert.ok(report.sections.every((section) => !section.text.includes("Still open")));
