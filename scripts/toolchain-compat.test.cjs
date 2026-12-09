@@ -8,6 +8,43 @@ const { loadNycConfig } = require('@istanbuljs/load-nyc-config');
 const Handlebars = require('handlebars');
 const serialize = require('serialize-javascript');
 const uri = require('fast-uri');
+const { packages } = require('../package-lock.json');
+
+test('all locked cross-spawn copies contain the Windows security fix (GHSA-ghv9-86vm-4v8m)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/cross-spawn$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major < 6 || (major === 6 && minor === 0 && patch < 7) || (major === 7 && minor === 0);
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
+test('all locked ws copies meet the patched version for their major (GHSA-37g9-w4hg-h9qr)', () => {
+  const patched = { 5: [2, 8], 6: [2, 7], 7: [5, 14], 8: [23, 0] };
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/ws$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      if (major < 5) return true;
+      const floor = patched[major];
+      return floor && (minor < floor[0] || (minor === floor[0] && patch < floor[1]));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
+test('all locked fast-xml-parser copies contain the validator fix (GHSA-7cfw-w2rf-f3jc)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/fast-xml-parser$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major < 5 || (major === 5 && (minor < 12 || (minor === 12 && patch < 1)));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
 
 // These dependencies belong to Mocha and the lint/configuration toolchain, not
 // the shipped plugin. Keep the advisory fixtures inert: never evaluate them.
@@ -55,6 +92,47 @@ test('Handlebars denies prototype-owned constructors even with prototype methods
 test('Handlebars trusted string templates retain escaping and block behavior', () => {
   const template = Handlebars.compile('{{#each entries}}{{name}}={{#if enabled}}yes{{else}}no{{/if}};{{/each}}');
   assert.equal(template({ entries: [{ name: '<fixture>', enabled: true }, { name: 'plain', enabled: false }] }), '&lt;fixture&gt;=yes;plain=no;');
+});
+
+// Launcher-only XML dependency: exercise its public ESM entry, as the launcher
+// does. Tiny malformed fixtures count scans instead of timing or running a DoS.
+// Restore the synchronous, fixture-scoped instrumentation before any assertion.
+test('launcher XML parser scans unterminated stop-node bodies in bounded linear work', async () => {
+  const { XMLParser } = await import('fast-xml-parser');
+  const counts = [32, 64].map(size => {
+    const input = '<stop>' + '<a '.repeat(size);
+    const parser = new XMLParser({ stopNodes: ['stop'] });
+    const original = String.prototype.charCodeAt;
+    let scans = 0;
+    let failure;
+    try {
+      String.prototype.charCodeAt = function (index) {
+        if (this.valueOf() === input) scans++;
+        return original.call(this, index);
+      };
+      try {
+        parser.parse(input);
+      } catch (error) {
+        failure = error;
+      }
+    } finally {
+      String.prototype.charCodeAt = original;
+    }
+    assert.match(failure?.message ?? '', /Unexpected end of stop/);
+    assert.ok(scans <= input.length * 4, `${scans} character scans for ${input.length} characters`);
+    return scans;
+  });
+  assert.ok(counts[1] <= counts[0] * 3, `doubling input changed scans from ${counts[0]} to ${counts[1]}`);
+});
+
+test('launcher XML parser retains release-feed attributes, repeated entries and stop-node text', async () => {
+  const { XMLParser } = await import('fast-xml-parser');
+  const parser = new XMLParser({ ignoreAttributes: false, stopNodes: ['rss.channel.item.description'] });
+  const xml = '<rss><channel><item><title>1.15.0</title><description><b>Notes</b> &amp; text</description><enclosure url="https://example.invalid/app.gz" length="42"/></item><item><title>1.13.4</title></item></channel></rss>';
+  assert.deepEqual(parser.parse(xml), { rss: { channel: { item: [
+    { title: '1.15.0', description: '<b>Notes</b> &amp; text', enclosure: { '@_url': 'https://example.invalid/app.gz', '@_length': '42' } },
+    { title: '1.13.4' },
+  ] } } });
 });
 
 // Only this legacy coverage loader needs the scoped YAML override. Do not change
