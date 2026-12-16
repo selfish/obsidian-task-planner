@@ -46,6 +46,20 @@ test('all locked fast-xml-parser copies contain the validator fix (GHSA-7cfw-w2r
   assert.deepEqual(affected, []);
 });
 
+test('all locked semver copies meet the patched version for their major (GHSA-rfgr-cjwv-66j6)', () => {
+  const patched = { 5: [7, 3], 6: [3, 2], 7: [8, 6] };
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/semver$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      if (major < 5) return true;
+      const floor = patched[major];
+      return floor && (minor < floor[0] || (minor === floor[0] && patch < floor[1]));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
 // These dependencies belong to Mocha and the lint/configuration toolchain, not
 // the shipped plugin. Keep the advisory fixtures inert: never evaluate them.
 test('Mocha serializer escapes a bare script terminator at the end of function source', () => {
