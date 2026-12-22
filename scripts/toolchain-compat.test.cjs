@@ -10,6 +10,34 @@ const serialize = require('serialize-javascript');
 const uri = require('fast-uri');
 const { packages } = require('../package-lock.json');
 
+test('locked parse5 copies exclude the affected range (GHSA-wp8c-jm64-5g84)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/parse5$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major === 7 || (major === 8 && (minor === 0 || (minor === 1 && patch < 1)));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
+// jsdom 26 loads parse5 synchronously from CommonJS. Exercise its document,
+// fragment, source-location and serialization adapters across the ESM upgrade.
+test('Jest jsdom parses and serializes task markup with source locations', t => {
+  const jestRequire = createRequire(require.resolve('jest-environment-jsdom'));
+  const { JSDOM } = jestRequire('jsdom');
+  const markup = '<main><label>Plan 📅 &amp; review</label></main>';
+  const dom = new JSDOM(markup, { includeNodeLocations: true });
+  t.after(() => dom.window.close());
+  const main = dom.window.document.querySelector('main');
+  const location = dom.nodeLocation(main.firstElementChild);
+  assert.equal(markup.slice(location.startOffset, location.endOffset), main.innerHTML);
+  assert.equal(main.textContent, 'Plan 📅 & review');
+  main.innerHTML = '<input type="checkbox" checked> Done &amp; filed';
+  assert.equal(main.firstElementChild.checked, true);
+  assert.equal(main.outerHTML, '<main><input type="checkbox" checked=""> Done &amp; filed</main>');
+});
+
 test('all locked cross-spawn copies contain the Windows security fix (GHSA-ghv9-86vm-4v8m)', () => {
   const affected = Object.entries(packages)
     .filter(([name]) => /(?:^|\/)node_modules\/cross-spawn$/.test(name))
