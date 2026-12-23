@@ -10,6 +10,17 @@ const serialize = require('serialize-javascript');
 const uri = require('fast-uri');
 const { packages } = require('../package-lock.json');
 
+test('locked es-toolkit copies exclude the affected range (GHSA-mc5p-3gj7-h877)', () => {
+  const affected = Object.entries(packages)
+    .filter(([name]) => /(?:^|\/)node_modules\/es-toolkit$/.test(name))
+    .filter(([, { version }]) => {
+      const [major, minor, patch] = version.split('.').map(Number);
+      return major === 1 && minor >= 26 && (minor < 53 || (minor === 53 && patch < 1));
+    })
+    .map(([name, { version }]) => `${name}@${version}`);
+  assert.deepEqual(affected, []);
+});
+
 test('locked parse5 copies exclude the affected range (GHSA-wp8c-jm64-5g84)', () => {
   const affected = Object.entries(packages)
     .filter(([name]) => /(?:^|\/)node_modules\/parse5$/.test(name))
