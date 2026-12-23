@@ -7,6 +7,22 @@
     "source": "Official obsidianmd/obsidian-releases assets; SHA-256 values are independently pinned below"
   },
   "runtimes": {
+    "1.16.2/1.16.2": {
+      "app": {
+        "version": "1.16.2",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.16.2/obsidian-1.16.2.asar.gz",
+        "sha256": "f0e41f71c74476dee38cd2f10cdf9b69b27e2c2482885007acd9cb8f749aa7f0",
+        "minInstallerVersion": "1.16.2",
+        "maxInstallerVersion": "1.16.2"
+      },
+      "installer": {
+        "version": "1.16.2",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.16.2/Obsidian-1.16.2.AppImage",
+        "sha256": "f864abc0c82497b1487ba764f1b5332beb1673cd37ceb76c948f4d71fc73b8b5",
+        "electron": "45.3.4",
+        "chrome": "156.0.8078.100"
+      }
+    },
     "1.15.1/1.15.1": {
       "app": {
         "version": "1.15.1",

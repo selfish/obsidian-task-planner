@@ -5,8 +5,12 @@ import { browser, captureFailure, obsidianPage, startObsidian, stopObsidian } fr
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
-describe("Hebrew workspace compatibility", function () {
-  before(() => startObsidian({ language: "he" }));
+const appVersion = process.env.OBSIDIAN_VERSION ?? "1.16.2";
+const workspaces = [{ language: "he", name: "Hebrew", artifact: "rtl" }];
+if (appVersion === "1.16.2") workspaces.push({ language: "ar", digits: "native", name: "Arabic digits", artifact: "rtl-arabic" });
+
+for (const { language, digits, name, artifact } of workspaces) describe(`${name} workspace compatibility`, function () {
+  before(() => startObsidian({ language, digits }));
   afterEach(async function () {
     if (this.currentTest?.state === "failed") await captureFailure();
   });
@@ -56,10 +60,10 @@ describe("Hebrew workspace compatibility", function () {
         pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    assert.equal(geometry.language, "he");
-    // Whole-workspace RTL is new in the current-public 1.14 lane; the
+    assert.equal(geometry.language, language);
+    // Whole-workspace RTL was introduced in the 1.14 lane; the
     // retained 1.13.4 floor deliberately keeps its historical LTR workspace.
-    assert.equal(geometry.workspaceDirection, process.env.OBSIDIAN_VERSION === "1.13.4" ? "ltr" : "rtl");
+    assert.equal(geometry.workspaceDirection, appVersion === "1.13.4" ? "ltr" : "rtl");
     assert.ok(geometry.overflow);
     assert.notEqual(geometry.scrollLeft, 0);
     assert.ok(geometry.initial.length && geometry.final.length);
@@ -68,7 +72,21 @@ describe("Hebrew workspace compatibility", function () {
     assert.ok(geometry.pageOverflow <= 1);
     assert.equal(await obsidianPage.read(file), fixture, "Scrolling must not write Markdown");
 
-    const today = await browser.executeObsidian(({ obsidian }) => obsidian.moment().format("YYYY-MM-DD"));
+    // Moment can localize digits. Derive the storage expectation from local calendar fields instead.
+    const { today, display, selectedDigits } = await browser.executeObsidian(({ obsidian }) => {
+      const now = new Date();
+      const pad = (value) => String(value).padStart(2, "0");
+      return {
+        today: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+        display: obsidian.moment(now).format("YYYY-MM-DD"),
+        selectedDigits: localStorage.getItem("digits"),
+      };
+    });
+    assert.match(today, /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+    if (digits) {
+      assert.equal(selectedDigits, digits);
+      assert.match(display, /^[٠-٩]{4}-[٠-٩]{2}-[٠-٩]{2}$/);
+    }
     const payload = await browser.execute(() => {
       const card = document.querySelector('[aria-label="Task: משימה בעברית"]');
       const target = [...document.querySelectorAll(".today-section .column")].find(column => column.querySelector(".title")?.textContent === "Todo").querySelector(":scope > .content");
@@ -79,15 +97,19 @@ describe("Hebrew workspace compatibility", function () {
     });
     assert.notEqual(payload, "");
     const expected = fixture.replace("2099-01-01", today);
-    await browser.waitUntil(async () => (await obsidianPage.read(file)) === expected, { timeoutMsg: "RTL drop did not preserve the expected task text" });
+    await browser.waitUntil(async () => (await obsidianPage.read(file)) !== fixture, { timeoutMsg: "RTL drop did not update the task" });
     await browser.waitUntil(() => browser.execute(() => Boolean(document.querySelector(".th-undo-toast-button"))));
+    // Capture the persisted write first, but always exercise undo before comparing its digits.
+    const written = await obsidianPage.read(file);
     await browser.execute(() => document.querySelector(".th-undo-toast-button").click());
     await browser.waitUntil(async () => (await obsidianPage.read(file)) === fixture, { timeoutMsg: "RTL undo did not restore exact CRLF fixture bytes" });
 
-    const artifactDir = path.join(ROOT, `artifacts/calendar-${process.env.OBSIDIAN_VERSION ?? "1.15.1"}`);
+    const artifactDir = path.join(ROOT, `artifacts/calendar-${appVersion}`);
     fs.mkdirSync(artifactDir, { recursive: true });
     const revision = process.env.REVIEWED_SHA ?? "local-uncommitted";
-    fs.writeFileSync(path.join(artifactDir, "rtl-evidence.json"), `${JSON.stringify({ revision, geometry, drag: "synthetic DOM DragEvents", undoRestoredExactBytes: true, fixture }, null, 2)}\n`);
-    await browser.saveScreenshot(path.join(artifactDir, "rtl-board.png"));
+    const evidence = { revision, geometry, selectedDigits, display, today, drag: "synthetic DOM DragEvents", undoRestoredExactBytes: true, fixture, expected, written };
+    fs.writeFileSync(path.join(artifactDir, `${artifact}-evidence.json`), `${JSON.stringify(evidence, null, 2)}\n`);
+    await browser.saveScreenshot(path.join(artifactDir, `${artifact}-board.png`));
+    assert.equal(written, expected, "RTL drop must store the local date as ASCII and preserve all other bytes");
   });
 });
