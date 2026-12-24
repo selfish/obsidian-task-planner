@@ -113,3 +113,64 @@ for (const { language, digits, name, artifact } of workspaces) describe(`${name}
     assert.equal(written, expected, "RTL drop must store the local date as ASCII and preserve all other bytes");
   });
 });
+
+if (appVersion === "1.16.2") describe("Native-digit group drops", function () {
+  before(() => startObsidian({ language: "ar", digits: "native" }));
+  afterEach(async function () {
+    if (this.currentTest?.state === "failed") await captureFailure();
+  });
+  after(stopObsidian);
+
+  it("keeps a tagged group's due dates readable after reopening in English", async function () {
+    const file = "Group.md";
+    const fixture = "- [ ] Alpha [due:: 2099-01-01] [unknown:: ١٢]\r\n- [ ] Beta (due:: 2099-01-01)\r\nUntouched ٢٠٢٦\r\n";
+    const expected = "- [ ] Alpha #trip [due:: 2096-02-29] [unknown:: ١٢]\r\n- [ ] Beta #trip (due:: 2096-02-29)\r\nUntouched ٢٠٢٦\r\n";
+    await browser.waitUntil(() => browser.execute(() => Boolean(document.querySelector(".onboarding-secondary-btn"))));
+    await browser.execute(() => document.querySelector(".onboarding-secondary-btn").click());
+    const display = await browser.executeObsidian(async ({ app, plugins, obsidian }, file, fixture) => {
+      plugins.taskPlanner.settings.customHorizons = [{ label: "Trip", date: "2096-02-29", tag: "trip", position: "end" }];
+      await plugins.taskPlanner.saveSettings();
+      app.saveLocalStorage("TaskPlanner.PlanningSettings", JSON.stringify({ hideEmpty: false }));
+      await app.vault.create(file, fixture);
+      await app.workspace.getLeaf("tab").setViewState({ type: "task-planner.planning" });
+      return obsidian.moment("2096-02-29").format("YYYY-MM-DD");
+    }, file, fixture);
+    assert.equal(display, "٢٠٩٦-٠٢-٢٩");
+    await browser.waitUntil(() => browser.execute(() => document.querySelector('[aria-label="Task: Alpha"]')?.closest(".group").querySelector('[aria-label="Task: Beta"]') != null));
+    const payload = await browser.execute(() => {
+      const header = document.querySelector('[aria-label="Task: Alpha"]').closest(".group").querySelector(":scope > .header");
+      const target = [...document.querySelectorAll(".column")].find(column => column.querySelector(".title")?.textContent === "Trip").querySelector(":scope > .content");
+      const dataTransfer = new DataTransfer();
+      header.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer }));
+      for (const type of ["dragenter", "dragover", "drop"]) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+      return dataTransfer.getData("application/x-task-group-ids");
+    });
+    assert.notEqual(payload, "");
+    await browser.waitUntil(() => browser.execute(() => Boolean(document.querySelector(".th-undo-toast-button"))));
+    const written = await obsidianPage.read(file);
+    assert.equal(written, expected);
+
+    // Reload the same disposable vault so neither the prior index nor the Arabic parser can mask a bad write.
+    await browser.execute(() => {
+      localStorage.setItem("language", "en");
+      localStorage.removeItem("digits");
+    });
+    await browser.sendCommand("Page.reload", {});
+    await browser.waitUntil(() => browser.executeObsidian(({ obsidian, plugins }) => obsidian.moment.locale() === "en" && Boolean(plugins.taskPlanner?.taskIndex)));
+    await browser.executeObsidian(({ app }) => new Promise(resolve => app.workspace.onLayoutReady(resolve)));
+    await browser.executeObsidianCommand("task-planner:open-planning");
+    await browser.waitUntil(() => browser.execute(() => {
+      const trip = [...document.querySelectorAll(".column")].find(column => column.querySelector(".title")?.textContent === "Trip");
+      return ["Alpha", "Beta"].every(name => trip?.querySelector(`[aria-label^="Task: ${name}"]`));
+    }), { timeoutMsg: "The English board did not recover both tasks in the dated, tagged horizon" });
+    const indexedDates = await browser.executeObsidian(({ plugins }, file) => plugins.taskPlanner.taskIndex.tasks
+      .filter(task => task.file.path === file).map(task => task.attributes.due), file);
+    assert.deepEqual(indexedDates, ["2096-02-29", "2096-02-29"]);
+    const reopened = await obsidianPage.read(file);
+    assert.equal(reopened, expected);
+    const evidence = { revision: process.env.REVIEWED_SHA ?? "local-uncommitted", display, fixture, expected, written, indexedDates, reopened };
+    const artifactDir = path.join(ROOT, `artifacts/calendar-${appVersion}`);
+    fs.mkdirSync(artifactDir, { recursive: true });
+    fs.writeFileSync(path.join(artifactDir, "rtl-group-reopen.json"), `${JSON.stringify(evidence, null, 2)}\n`);
+  });
+});
