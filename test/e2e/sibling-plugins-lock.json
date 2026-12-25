@@ -13,14 +13,14 @@
   },
   "obsidian-tasks-plugin": {
     "repository": "obsidian-tasks-group/obsidian-tasks",
-    "releaseTag": "8.6.0",
-    "sourceSha": "d37646b67cae0329234e73cbd3478661da2383af",
-    "manifestVersion": "8.6.0",
-    "provenance": "SHA-256 measured from official 8.6.0 assets and matched against GitHub release asset digests.",
+    "releaseTag": "8.8.0",
+    "sourceSha": "6d36bb2e40d4d71008d3592f2be8c90b324454f9",
+    "manifestVersion": "8.8.0",
+    "provenance": "SHA-256 matched against official GitHub release asset digests for 8.8.0.",
     "assets": {
-      "main.js": "500f8106d05ddb483bbfec135cac7948022bf6ba7386d1851b28f4d087866e8f",
-      "manifest.json": "2efc88df9e973247360d486b420791c266c8824516919303b948d0192e159127",
-      "styles.css": "d70d8ebd41fc23bfd5d59873b1a93ed9554b154546a3e637bd4e042e62d1cf23"
+      "main.js": "4322c1a6cd709ea4a0bb9fbcab6716170b61141f25403c3f8494d00fa25bc636",
+      "manifest.json": "e85c23323b5deb06c0cfd87a7ec40a27f47b802ff6a29dba287ed4a08bd4be2b",
+      "styles.css": "e50c9c59e0a92687aed60006baf9a8e5170956443942518e8ead0cd511c98fde"
     }
   }
 }

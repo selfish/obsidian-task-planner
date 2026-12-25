@@ -422,7 +422,7 @@ describe("FollowUpCreator", () => {
       const newContent = (todo.file as ReturnType<typeof createMockFileAdapter>).content;
       const lines = newContent.split("\n");
       expect(lines[0]).toMatch(/^- \[x\] Original task/);
-      expect(lines[0]).toContain("[completed::");
+      expect(lines[0]).toContain("[completion::");
     });
 
     it("should not mark original task as complete when completeOriginal is false", async () => {

@@ -28,11 +28,13 @@ describe("Obsidian version compatibility", () => {
       "2.2.0": "1.13.4",
       "2.2.1": "1.13.4",
       "2.2.2": "1.13.4",
+      "2.3.0": "1.13.4",
     });
   });
 
   it("keeps current release metadata aligned", () => {
     expect(packageJson.version).toBe(manifest.version);
-    expect(versions[manifest.version]).toBe(manifest.minAppVersion);
+    const compatibility: Record<string, string> = versions;
+    expect(compatibility[manifest.version]).toBe(manifest.minAppVersion);
   });
 });

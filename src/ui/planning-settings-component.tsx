@@ -161,7 +161,7 @@ export function PlanningSettingsComponent({ setPlanningSettings, planningSetting
         <input type="text" className="search" placeholder="Filter tasks..." onChange={onSearchChange} value={searchPhrase} />
         <select className="priority-filter" aria-label="Filter by priority" title="Filter by priority" value={priorityFilter} onChange={onPriorityChange}>
           <option value="all">All priorities</option>
-          <option value="critical">Critical</option>
+          <option value="critical">Highest</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>
           <option value="low">Low</option>

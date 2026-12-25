@@ -120,13 +120,13 @@ describe('findTaskDate', () => {
       expect(result!.format('YYYY-MM-DD')).toBe('2024-07-04');
     });
 
-    it('should be case-sensitive for attribute names', () => {
+    it('matches the writer case-insensitively', () => {
       const todo = createTodo({ Due: '2024-01-15' });
 
       const resultLower = findTaskDate(todo, 'due');
       const resultUpper = findTaskDate(todo, 'Due');
 
-      expect(resultLower).toBeNull();
+      expect(resultLower).not.toBeNull();
       expect(resultUpper).not.toBeNull();
     });
   });

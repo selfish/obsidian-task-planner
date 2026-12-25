@@ -115,7 +115,7 @@ function getPriority(attributes: Record<string, string | boolean> | undefined): 
   if (typeof priorityAttr === "string") {
     const normalized = priorityAttr.toLowerCase();
     if (["critical", "highest", "high", "medium", "low", "lowest"].includes(normalized)) {
-      return normalized;
+      return normalized === "critical" ? "highest" : normalized;
     }
   }
   return null;
@@ -186,7 +186,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
     (menu as Menu & { dom: HTMLElement }).dom.addClass("task-planner-menu");
     const isCompleted = todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled;
     const isPinned = !!todo.attributes?.[settings.selectedAttribute];
-    const currentPriority = todo.attributes?.["priority"];
+    const currentPriority = getPriority(todo.attributes);
 
     // Helper to create submenu using Obsidian's internal API (not public but widely used)
     const addSubmenu = (item: unknown): Menu => (item as { setSubmenu: () => Menu }).setSubmenu();
@@ -207,7 +207,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
           item.setIcon(s.icon);
           item.onClick(() => {
             const updatedTodo = { ...todo, status: s.status };
-            void fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute);
+            void Promise.resolve(fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute)).catch(showErrorNotice);
           });
         });
       }
@@ -219,7 +219,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
       item.setTitle(isPinned ? "Unpin" : "Pin to top");
       item.setIcon("pin");
       item.onClick(() => {
-        void fileOperations.updateAttribute(todo, settings.selectedAttribute, !isPinned);
+        void Promise.resolve(fileOperations.updateAttribute(todo, settings.selectedAttribute, !isPinned)).catch(showErrorNotice);
       });
     });
 
@@ -227,7 +227,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
     if (!isCompleted) {
       menu.addSeparator();
       const priorities = [
-        { name: "critical", label: "Critical", icon: "zap" },
+        { name: "highest", label: "Highest", icon: "zap" },
         { name: "high", label: "High", icon: "chevron-up" },
         { name: "medium", label: "Medium", icon: "minus" },
         { name: "low", label: "Low", icon: "chevron-down" },
@@ -238,7 +238,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
           menu.addItem((item) => {
             item.setTitle(p.label);
             item.setIcon(p.icon);
-            item.onClick(() => void fileOperations.updateAttribute(todo, "priority", p.name));
+            item.onClick(() => void Promise.resolve(fileOperations.updateAttribute(todo, "priority", p.name)).catch(showErrorNotice));
           });
         }
       }
@@ -246,7 +246,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         menu.addItem((item) => {
           item.setTitle("Clear priority");
           item.setIcon("x");
-          item.onClick(() => void fileOperations.removeAttribute(todo, "priority"));
+          item.onClick(() => void Promise.resolve(fileOperations.removeAttribute(todo, "priority")).catch(showErrorNotice));
         });
       }
     }
@@ -303,9 +303,9 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
       const sub = addSubmenu(item);
       addDateOptionsToMenu(sub, (date) => {
         if (date === null) {
-          void fileOperations.removeAttribute(todo, settings.dueDateAttribute);
+          void Promise.resolve(fileOperations.removeAttribute(todo, settings.dueDateAttribute)).catch(showErrorNotice);
         } else {
-          void fileOperations.updateAttribute(todo, settings.dueDateAttribute, date);
+          void Promise.resolve(fileOperations.updateAttribute(todo, settings.dueDateAttribute, date)).catch(showErrorNotice);
         }
       });
     });
@@ -346,7 +346,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         menu.addItem((item) => {
           item.setTitle(`Remove #${tag}`);
           item.setIcon("cross");
-          item.onClick(() => void fileOperations.removeTag(todo, tag));
+          item.onClick(() => void Promise.resolve(fileOperations.removeTag(todo, tag)).catch(showErrorNotice));
         });
       }
     }
@@ -374,7 +374,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         item.setTitle("Stop ignoring task");
         item.setIcon("eye");
         item.onClick(() => {
-          void fileOperations.removeAttribute(todo, "ignore");
+          void Promise.resolve(fileOperations.removeAttribute(todo, "ignore")).catch(showErrorNotice);
           showSuccessNotice("Task will now appear in planning views");
         });
       });
@@ -384,7 +384,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         item.setTitle("Ignore task");
         item.setIcon("eye-off");
         item.onClick(() => {
-          void fileOperations.updateAttribute(todo, "ignore", true);
+          void Promise.resolve(fileOperations.updateAttribute(todo, "ignore", true)).catch(showErrorNotice);
           showSuccessNotice("Task ignored");
         });
       });

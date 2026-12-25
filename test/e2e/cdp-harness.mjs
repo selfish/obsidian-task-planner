@@ -108,7 +108,7 @@ function devToolsPort(proc) {
   });
 }
 
-export async function startObsidian({ language = "en", digits, plugins = [] } = {}) {
+export async function startObsidian({ language = "en", digits, plugins = [], planner = ROOT } = {}) {
   stderr = "";
   const launcher = new PinnedLauncher({ root: ROOT, appVersion, installerVersion });
   try {
@@ -118,7 +118,7 @@ export async function startObsidian({ language = "en", digits, plugins = [] } = 
       vault: path.join(ROOT, "test/e2e/vault"),
       copy: true,
       localStorage: digits ? { language, digits } : { language },
-      plugins: [ROOT, path.join(ROOT, "test/e2e/helper-plugin"), ...plugins],
+      plugins: [planner, path.join(ROOT, "test/e2e/helper-plugin"), ...plugins],
       args: ["--remote-debugging-port=0", "--test-type=webdriver"],
       spawnOptions: { stdio: ["ignore", "pipe", "pipe"] },
     });
