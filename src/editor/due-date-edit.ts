@@ -38,7 +38,7 @@ export function editDueDate(line: string, date: string | null, settings: TaskPla
   let result = line;
   if (triggerStart !== undefined) {
     if (dateTriggerStart(line, triggerStart + 5, settings) !== triggerStart) throw new Error("Date shortcut changed");
-    result = line.slice(0, triggerStart) + (date ? `[${key}:: ${date}]` : "") + line.slice(triggerStart + 5);
+    result = line.slice(0, triggerStart) + (date && !parser.attributeMatches(line, key).length ? parser.serializeField(line, key, date) : "") + line.slice(triggerStart + 5);
   }
   // Remove recognized relative-date shortcuts so later auto-conversion cannot
   // overwrite the explicit choice. Leave priority/custom non-date text alone.

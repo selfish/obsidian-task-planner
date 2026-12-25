@@ -2,7 +2,7 @@ import { FileOperations } from "./file-operations";
 import { UndoManager, UndoOperation, TaskChange, StatusChange, TagChange } from "./undo-manager";
 import { TaskPlannerSettings } from "../../settings";
 import { TaskItem, TaskStatus, getTaskId } from "../../types";
-import { moment } from "../../utils";
+import { moment, taskDate } from "../../utils";
 
 export interface UndoableFileOperationsDeps {
   settings: TaskPlannerSettings;
@@ -25,13 +25,11 @@ export class UndoableFileOperations {
   }
 
   private completedDate<T>(task: TaskItem<T>): string | undefined {
-    const exact = task.attributes?.[this.settings.completedDateAttribute];
-    if (task.sourceLine === undefined && typeof exact === "string") return exact;
-
     const entries = task.sourceLine === undefined ? Object.entries(task.attributes ?? {}) : this.fileOperations.lineParser.parseAttributeEntries(task.sourceLine);
     for (let index = entries.length - 1; index >= 0; index--) {
       const [key, value] = entries[index];
-      if (key.toLowerCase() === this.settings.completedDateAttribute.toLowerCase()) return typeof value === "string" ? value : undefined;
+      if (key.toLowerCase() === this.settings.completedDateAttribute.toLowerCase() || (["completed", "completion"].includes(this.settings.completedDateAttribute.toLowerCase()) && ["completed", "completion", "cancelled"].includes(key.toLowerCase())))
+        return typeof value === "string" ? value : undefined;
     }
     return undefined;
   }
@@ -121,7 +119,7 @@ export class UndoableFileOperations {
     const isCompleted = task.status === TaskStatus.Complete || task.status === TaskStatus.Canceled;
     const wasCompleted = previousStatus === TaskStatus.Complete || previousStatus === TaskStatus.Canceled;
     const previousCompletedDate = wasCompleted ? this.completedDate(task) : undefined;
-    const newCompletedDate = isCompleted ? moment().format("YYYY-MM-DD") : undefined;
+    const newCompletedDate = isCompleted ? taskDate(moment()) : undefined;
 
     await this.fileOperations.updateTaskStatus(task, this.settings.completedDateAttribute, newCompletedDate ?? null);
 
@@ -270,7 +268,7 @@ export class UndoableFileOperations {
       return;
     }
 
-    const completedDate = tasks.some((task) => task.status === TaskStatus.Complete || task.status === TaskStatus.Canceled) ? moment().format("YYYY-MM-DD") : undefined;
+    const completedDate = tasks.some((task) => task.status === TaskStatus.Complete || task.status === TaskStatus.Canceled) ? taskDate(moment()) : undefined;
     const statusChanges: StatusChange[] = tasks.map((task) => {
       const taskId = getTaskId(task);
       const previousStatus = previousStatuses.get(taskId) ?? task.status;
@@ -395,7 +393,7 @@ export class UndoableFileOperations {
       }
     }
 
-    const completedDate = newStatus === TaskStatus.Complete || newStatus === TaskStatus.Canceled ? moment().format("YYYY-MM-DD") : undefined;
+    const completedDate = newStatus === TaskStatus.Complete || newStatus === TaskStatus.Canceled ? taskDate(moment()) : undefined;
     const statusChanges: StatusChange[] = [];
     if (newStatus !== undefined) {
       for (const task of tasks) {

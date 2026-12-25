@@ -105,7 +105,7 @@ describe("Tasks metadata compatibility matrix", () => {
       selectedAttribute: DEFAULT_SETTINGS.selectedAttribute,
     }).toEqual({
       dueDateAttribute: "due",
-      completedDateAttribute: "completed",
+      completedDateAttribute: "completion",
       selectedAttribute: "selected",
     });
   });
@@ -230,10 +230,6 @@ describe("Tasks metadata compatibility matrix", () => {
 
   it.each([
     {
-      syntax: "Tasks emoji fields",
-      source: "- [ ] Task 🆔 abc123 ⛔ def456 🔺 🔁 every day 🏁 delete ➕ 2026-07-20 🛫 2026-07-21 ⏳ 2026-07-22 📅 2026-07-23 ❌ 2026-07-24 ✅ 2026-07-25",
-    },
-    {
       syntax: "malformed Dataview fields",
       source: "- [ ] Task [due::] [priority:: high)",
     },
@@ -291,11 +287,11 @@ describe("Tasks metadata compatibility matrix", () => {
     expect(parseAndRoundTrip(source)).toEqual({ attributes, output });
   });
 
-  it("preserves unknown and emoji text but adds parallel Dataview metadata when editing", async () => {
+  it("edits emoji in place and preserves unknown metadata", async () => {
     const state = editableTask("- [ ] Task 📅 2026-07-23 ⏫ [owner:: Alice]");
 
     await new FileOperations().updateAttribute(state.task, "due", "2026-07-24");
 
-    expect(state.content()).toBe("- [ ] Task 📅 2026-07-23 ⏫ [owner:: Alice] [due:: 2026-07-24]");
+    expect(state.content()).toBe("- [ ] Task 📅 2026-07-24 ⏫ [owner:: Alice]");
   });
 });

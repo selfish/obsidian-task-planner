@@ -67,18 +67,23 @@ Supported task statuses:
 - [!] Attention required
 ```
 
-Priority values are `critical`, `high`, `medium`, `low`, and `lowest`.
+Priority values are `highest`, `high`, `medium`, `low`, and `lowest`. Legacy `critical` still works.
 
 ### Use readable Markdown metadata
 
-Task Planner reads and writes Dataview-compatible inline fields:
+Task Planner reads Dataview inline fields and Tasks emoji together. Neither plugin is required:
 
 ```markdown
 - [ ] Schedule the review [due:: 2026-08-10] [priority:: medium]
+- [ ] Schedule the review 📅 2026-08-10 🔼
 - [ ] Keep this visible [selected:: true]
 ```
 
-Dataview is not required. The Markdown remains readable and editable without Task Planner.
+Choose **Settings → Task attributes → New task metadata** for tasks without shared fields. Existing fields keep their syntax. Mixed tasks use Dataview for additional fields. Custom fields always use inline syntax. New installs write `completion` for done and `cancelled` for canceled. Existing `completed` and custom settings stay readable; change the completed date setting to `completion` if you want new inline dates to use the canonical name.
+
+Planner preserves recurrence, dependencies and completion actions but does not execute them. Complete recurring tasks in Tasks to generate their next occurrence. Tasks reads one format at a time and may miss dates before unknown fields. Planner does not reorder fields to work around that. Use **Set task due date** to explicitly resolve duplicate due dates; otherwise review conflicts in the note.
+
+**Optional migration:** run **Review task metadata**. Choose legacy names only, Dataview or Tasks emoji. Preview scans eligible Markdown notes and shows changes and skipped lines. No note changes on startup or preview. Expand a note and choose **Back up and apply** to change just that note. Backups contain the complete original note in plain text in the plugin’s `migration-backups` folder and may sync. Keep your own backup before uninstalling. To undo, select **Restore a backup**, preview and restore the note. Automatic restoration requires the same path and unchanged converted text. If you edited the note, compare it manually with the backup instead.
 
 Optional shorthand expansion can convert attributes when you complete a line:
 

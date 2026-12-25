@@ -185,6 +185,7 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
       ]),
       this.horizonList(),
       group("Task attributes", [
+        this.dropdown("taskFormat", "New task metadata", "Used when a task has no shared fields. Existing fields keep their format. Custom fields use brackets.", { dataview: "Dataview", emoji: "Tasks emoji" }),
         this.text("dueDateAttribute", "Due date attribute", "Markdown field used for due dates, for example [due:: 2026-10-20]. Existing note text is not renamed.", attributeError),
         this.text("completedDateAttribute", "Completed date attribute", "Markdown field written when completing a task. Existing note text is not renamed.", attributeError),
         this.text("selectedAttribute", "Pinned attribute", "Markdown field used to pin a task. Existing note text is not renamed.", attributeError),
@@ -193,7 +194,7 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
         this.toggle("atShortcutSettings.enableAtShortcuts", "Enable @-shortcuts", "Expand shortcuts with Complete line attributes or automatically when leaving a line."),
         this.toggle("autoConvertAttributes", "Auto-convert", "Convert shortcuts when leaving a task line. Turn off to use only the command.", shortcutsOff),
         this.toggle("atShortcutSettings.enableDateShortcuts", "Date shortcuts", "Enable @today, @tomorrow, weekday shortcuts and the @date picker.", shortcutsOff),
-        this.toggle("atShortcutSettings.enablePriorityShortcuts", "Priority shortcuts", "Enable @critical, @high, @medium, @low and @lowest.", shortcutsOff),
+        this.toggle("atShortcutSettings.enablePriorityShortcuts", "Priority shortcuts", "Enable @highest, @critical, @high, @medium, @low and @lowest.", shortcutsOff),
         this.toggle("atShortcutSettings.enableBuiltinShortcuts", "Pinned shortcut", "Enable @selected to pin tasks with your configured pinned attribute.", shortcutsOff),
       ]),
       this.shortcutList(),

@@ -73,7 +73,7 @@ describe("released sibling completion-field coexistence", function () {
       selectedInstaller: process.env.OBSIDIAN_INSTALLER_VERSION ?? "1.16.2",
     };
     assert.equal(evidence.runtime.app, process.env.OBSIDIAN_VERSION ?? "1.16.2");
-    assert.equal(await browser.executeObsidian(({ plugins }) => plugins.taskPlanner.settings.completedDateAttribute), "completed");
+    assert.equal(await browser.executeObsidian(({ plugins }) => plugins.taskPlanner.settings.completedDateAttribute), "completion");
     evidence.tasksSettings = await browser.executeObsidian(({ plugins }) => plugins.obsidianTasksPlugin.loadData());
     assert.equal(evidence.tasksSettings.taskFormat, "dataview");
     assert.equal(evidence.tasksSettings.globalFilter, "#task");
@@ -106,18 +106,139 @@ describe("released sibling completion-field coexistence", function () {
     evidence.dataviewFormat = actual;
   });
 
+  it("compares Add Due date: Today across both due and unknown field orders", async () => {
+    const file = "Due field order.md";
+    const leap = "2096-02-29";
+    const first = `- [ ] #task Due first [due:: ${leap}] [unknown:: ١٢]`;
+    const last = `- [ ] #task Due last [unknown:: ١٢] [due:: ${leap}]`;
+    const original = `${first}\n${last}\n`;
+    const indexed = () =>
+      browser.executeObsidian(({ plugins }, file) => {
+        const date = (v) => (Array.isArray(v) ? v.map(date) : (v?.toISODate?.() ?? v ?? null));
+        return {
+          tasks: plugins.obsidianTasksPlugin
+            .getTasks()
+            .filter((t) => t.path === file)
+            .map((t) => t.dueDate?.format("YYYY-MM-DD") ?? null),
+          dataview:
+            plugins.dataview.api
+              .page(file)
+              ?.file.tasks.array()
+              .map((t) => date(t.due)) ?? [],
+          dataviewText:
+            plugins.dataview.api
+              .page(file)
+              ?.file.tasks.array()
+              .map((t) => t.text) ?? [],
+          planner: plugins.taskPlanner.taskIndex.tasks.filter((t) => t.file.path === file).map((t) => t.attributes.due),
+        };
+      }, file);
+    await browser.executeObsidian(
+      async ({ app }, file, original) => {
+        const note = await app.vault.create(file, original);
+        const leaf = app.workspace.getLeaf("tab");
+        await leaf.openFile(note, { state: { mode: "source" } });
+        leaf.view.editor.focus();
+        leaf.view.editor.setSelection({ line: 0, ch: 0 }, { line: 1, ch: leaf.view.editor.getLine(1).length });
+      },
+      file,
+      original
+    );
+    await browser.waitUntil(async () => Object.values(await indexed()).every((a) => a.length === 2));
+    const capture = async () => {
+      const markdown = await obsidianPage.read(file);
+      return {
+        markdown,
+        counts: markdown
+          .trimEnd()
+          .split("\n")
+          .map((line) => line.match(/\[due::/g)?.length ?? 0),
+        ...(await indexed()),
+      };
+    };
+    const before = await capture();
+    assert.equal(before.markdown, original);
+    assert.deepEqual(before.counts, [1, 1]);
+    assert.deepEqual(before.planner, [leap, leap]);
+    assert.deepEqual(before.dataview, [leap, leap]);
+    assert.deepEqual(before.tasks, [null, leap]);
+    const today = await browser.executeObsidian(({ app }) => {
+      if (app.workspace.activeEditor.editor.getSelection().split("\n").length !== 2) throw Error("Missing two-line selection");
+      const now = new Date();
+      return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    });
+    await browser.executeObsidianCommand("obsidian-tasks-plugin:add-due-date-today");
+    await browser.waitUntil(async () => (await obsidianPage.read(file)) !== original, { timeout: 5000 });
+    await browser.waitUntil(
+      async () => {
+        const state = await indexed();
+        return state.tasks[0] === today && state.planner[0] === today && state.dataviewText[0]?.includes(today);
+      },
+      { timeout: 10000 }
+    );
+    const after = await capture();
+
+    await browser.executeObsidian(({ app }) => {
+      app.workspace.activeEditor.editor.undo();
+    });
+    await browser.waitUntil(async () => (await obsidianPage.read(file)) === original, { timeout: 5000 });
+    await browser.waitUntil(async () => JSON.stringify(await capture()) === JSON.stringify(before), { timeout: 5000 });
+    const undone = await capture();
+    assert.deepEqual(undone, before);
+    evidence.dueFieldOrder = { before, today, after, undone };
+    // Characterize Tasks 8.8.0's edit on this input, not a desired Planner write.
+    assert.deepEqual(after.counts, [2, 1]);
+    assert.equal(after.markdown, `${first}  [due:: ${today}]\n${last.replace(" [due::", "  [due::")}\n`);
+    assert.deepEqual(after.tasks, [today, leap]);
+    assert.deepEqual(after.planner, [today, leap]);
+    assert.deepEqual(after.dataview, [leap, leap]);
+    assert.deepEqual(
+      after.dataviewText,
+      after.markdown
+        .trimEnd()
+        .split("\n")
+        .map((line) => line.slice(6))
+    );
+  });
+
   it("keeps Tasks emoji format separate and serializes canonical done dates only in the selected format", async () => {
     const canonical = fixtures.findIndex((f) => f.id === "canonical");
     assert.match(evidence.dataviewFormat.tasks[canonical].serialized, /\[completion:: 2026-10-09\]/);
-    await browser.executeObsidian(async ({ app, plugins }) => {
-      const plugin = plugins.obsidianTasksPlugin;
-      await plugin.saveData({ ...(await plugin.loadData()), taskFormat: "tasksPluginEmoji" });
-      await app.plugins.unloadPlugin("obsidian-tasks-plugin");
-      await app.plugins.loadPlugin("obsidian-tasks-plugin");
-    });
-    await waitForIndexes();
-    const actual = await snapshot();
     const emoji = fixtures.findIndex((f) => f.id === "emoji");
+    await browser.executeObsidian(({ app, plugins }) => {
+      window.tasksBeforeSwitch = plugins.obsidianTasksPlugin;
+      app.setting.open();
+      app.setting.openTabById("obsidian-tasks-plugin");
+    });
+    const selectFormat = (apply) =>
+      browser.executeObsidian(({ app }, apply) => {
+        const page = app.setting.getCurrentPageEl();
+        const select = [...page.querySelectorAll("select")].find((s) => s.querySelector('option[value="tasksPluginEmoji"]'));
+        if (!select || select.value !== "dataview") return false;
+        if (apply) {
+          select.value = "tasksPluginEmoji";
+          select.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+        }
+        return true;
+      }, apply);
+    await browser.waitUntil(() => selectFormat(false), { timeout: 5000, timeoutMsg: "Tasks dropdown unavailable" });
+    assert.ok(await selectFormat(true));
+    await browser.waitUntil(() => browser.executeObsidian(async ({ plugins }) => (await plugins.obsidianTasksPlugin.loadData()).taskFormat === "tasksPluginEmoji"));
+    await browser.executeObsidian(({ app }) => {
+      app.setting.close();
+    });
+    await browser.waitUntil(async () => {
+      const { tasks } = await snapshot();
+      return tasks.length === fixtures.length && tasks[emoji].completion === "2026-10-10" && tasks[emoji].serialized.includes("✅ 2026-10-10") && tasks[canonical].completion === null;
+    });
+    assert.ok(await browser.executeObsidian(({ plugins }) => window.tasksBeforeSwitch === plugins.obsidianTasksPlugin));
+    const actual = await snapshot();
+    assert.deepEqual(actual.planner, evidence.dataviewFormat.planner);
+    assert.deepEqual(
+      actual.tasks.map((t) => t.completed),
+      fixtures.map((f) => f.completed)
+    );
+    assert.equal(actual.planner[emoji].attributes.completion, "2026-10-10");
     assert.equal(actual.tasks[emoji].completion, "2026-10-10");
     assert.equal(actual.tasks[emoji].completed, true);
     assert.match(actual.tasks[emoji].serialized, /✅ 2026-10-10/);

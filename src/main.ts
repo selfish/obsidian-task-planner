@@ -26,6 +26,7 @@ import { Logger } from "./types";
 import { DueDateEditor } from "./ui/due-date-modal";
 import { OnboardingModal } from "./ui/onboarding-modal";
 import { QuickAddModal } from "./ui/quick-add-modal";
+import { TaskMigrationModal } from "./ui/task-migration-modal";
 import { PlanningView, TodoListView, TodoReportView } from "./views";
 
 export default class TaskPlannerPlugin extends Plugin {
@@ -64,6 +65,17 @@ export default class TaskPlannerPlugin extends Plugin {
     const quickAddCommand = new QuickAddCommand(() => this.openQuickAddModal());
     const statusOperations = new StatusOperations(this.settings);
 
+    this.addCommand({
+      id: "review-task-metadata",
+      name: "Review task metadata",
+      callback: () => {
+        if (this.settingsWritesBlockedForDowngrade || !this.manifest.dir) {
+          showErrorNotice("Cannot migrate with newer settings or an unknown plugin folder.");
+          return;
+        }
+        new TaskMigrationModal(this.app, this.settings, this.manifest.dir).open();
+      },
+    });
     this.addCommand(new ToggleTaskCommand(statusOperations));
     this.addCommand(new CompleteLineCommand(statusOperations));
     const dueDateEditor = new DueDateEditor(this.app, () => this.settings);

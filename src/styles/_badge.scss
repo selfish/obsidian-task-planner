@@ -21,6 +21,7 @@
 
     // Priority badges - tinted background with colored text
     &.priority {
+      &.highest,
       &.critical {
         background: color-mix(in srgb, var(--priority-critical) 15%, transparent);
         color: var(--priority-critical);

@@ -11,7 +11,7 @@ const mixed = fixtures.filter(({ id }) => id.includes("first"));
 
 // Real parser/writer/undo implementation, not the mocked FileOperations suite.
 // Sibling query semantics for the same fixtures are checked in real Obsidian.
-describe("mixed completion fields: configured edits and undo", () => {
+describe("mixed completion fields: preserve both and do not record a phantom undo", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-10-12T12:00:00Z"));
@@ -19,7 +19,7 @@ describe("mixed completion fields: configured edits and undo", () => {
   afterEach(() => jest.useRealTimers());
 
   for (const key of ["completed", "completion"]) {
-    it.each(mixed)(`preserves the other completion field for configured ${key}: $id`, async ({ line }) => {
+    it.each(mixed)(`blocks ambiguous status edits for configured ${key}: $id`, async ({ line }) => {
       const settings = { ...DEFAULT_SETTINGS, completedDateAttribute: key };
       const parser = new StatusOperations(settings);
       const original = `Unrelated text\r\n${line}\r\n  continuation (owner:: keep)\r\n`;
@@ -48,13 +48,9 @@ describe("mixed completion fields: configured edits and undo", () => {
       expect(task.status).toBe(TaskStatus.Complete);
       expect(task.attributes).toEqual({ unknown: "keep", completed: "2026-10-08", completion: "2026-10-09" });
       task.status = TaskStatus.Canceled;
-      await operations.updateTaskStatusWithUndo(task, TaskStatus.Complete, "Cancel fixture");
-      const oldDate = key === "completed" ? "2026-10-08" : "2026-10-09";
-      expect(content).toBe(original.replace("- [x]", "- [-]").replace(`${key}:: ${oldDate}`, `${key}:: 2026-10-12`));
-      expect(settings.completedDateAttribute).toBe(key);
-      expect(manager.getLastOperation()?.statusChanges[0].previousCompletedDate).toBe(oldDate);
-      expect(await operations.applyUndo(manager.popForUndo()!, () => currentTask())).toBe(true);
+      await expect(operations.updateTaskStatusWithUndo(task, TaskStatus.Complete, "Cancel fixture")).rejects.toThrow();
       expect(content).toBe(original);
+      expect(manager.getLastOperation()).toBeFalsy();
       expect(settings.completedDateAttribute).toBe(key);
     });
   }

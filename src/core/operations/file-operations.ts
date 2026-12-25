@@ -2,7 +2,7 @@ import { StatusOperations } from "./status-operations";
 import { FileOperationError } from "../../lib/errors";
 import { TaskPlannerSettings } from "../../settings";
 import { FileAdapter, LineStructure, TaskItem, TaskStatus } from "../../types";
-import { moment } from "../../utils";
+import { moment, taskDate } from "../../utils";
 import { fencedCodeBlockLines } from "../parsers/code-block";
 import { LineParser } from "../parsers/line-parser";
 
@@ -43,7 +43,7 @@ function groupTasksByFile<T>(tasks: TaskItem<T>[]): { file: FileAdapter<T>; task
 
 export class FileOperations {
   lineParser: LineParser;
-  private statusOperations: StatusOperations;
+  readonly statusOperations: StatusOperations;
 
   constructor(private settings?: TaskPlannerSettings) {
     this.lineParser = new LineParser(settings);
@@ -129,6 +129,10 @@ export class FileOperations {
       await file.processContent((content) => {
         const { lines, separators } = this.splitContent(content);
         const resolved = this.resolveTasks(lines, tasks);
+        for (const { lineNumber } of resolved) {
+          const duplicates = this.lineParser.duplicates(lines[lineNumber]);
+          if (duplicates.length) throw new FileOperationError(`Duplicate ${duplicates.join(", ")}. Review task metadata before editing.`, file.path, "write", "HIGH");
+        }
         update(lines, separators, resolved);
         const fenced = fencedCodeBlockLines(lines);
         const sourceLineCounts = new Map<string, number>();
@@ -208,10 +212,10 @@ export class FileOperations {
 
   async updateTaskStatus<T>(task: TaskItem<T>, completedAttribute: string, completedDateOverride?: string | null): Promise<void> {
     const completed = task.status === TaskStatus.Complete || task.status === TaskStatus.Canceled;
-    const completedDate = completed ? (completedDateOverride === undefined ? moment().format("YYYY-MM-DD") : completedDateOverride === null ? undefined : completedDateOverride) : undefined;
+    const completedDate = completed ? (completedDateOverride === undefined ? taskDate(moment()) : completedDateOverride === null ? undefined : completedDateOverride) : undefined;
     await this.updateContentInFile(task, (line) => {
       line.checkbox = statusToCheckbox(task.status);
-      line.line = this.lineParser.updateAttribute(line.line, completedAttribute, completedDate);
+      line.line = this.statusOperations.statusDate(line.line, task.status, completedAttribute, completedDate);
     });
   }
 
@@ -262,7 +266,7 @@ export class FileOperations {
       if (options.newStatus !== undefined) {
         line.checkbox = statusToCheckbox(options.newStatus);
         const completed = options.newStatus === TaskStatus.Complete || options.newStatus === TaskStatus.Canceled;
-        line.line = this.lineParser.updateAttribute(line.line, options.completedAttribute, completed ? (options.completedDate ?? moment().format("YYYY-MM-DD")) : undefined);
+        line.line = this.statusOperations.statusDate(line.line, options.newStatus, options.completedAttribute, completed ? (options.completedDate ?? taskDate(moment())) : undefined);
       }
     });
   }
@@ -273,7 +277,7 @@ export class FileOperations {
       const status = statuses.get(task);
       line.checkbox = statusToCheckbox(status);
       const completed = status === TaskStatus.Complete || status === TaskStatus.Canceled;
-      line.line = this.lineParser.updateAttribute(line.line, completedAttribute, completed ? (completedDateOverride ?? moment().format("YYYY-MM-DD")) : undefined);
+      line.line = this.statusOperations.statusDate(line.line, status, completedAttribute, completed ? (completedDateOverride ?? taskDate(moment())) : undefined);
     });
   }
 }

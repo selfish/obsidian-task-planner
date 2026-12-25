@@ -33,3 +33,8 @@ type MomentFunction = {
 
 export const moment = obsidianMoment as unknown as MomentFunction;
 export type { Moment };
+
+// Keep inline due dates independent of the host's display digits and UTC offset.
+export function taskDate(date: Moment): string {
+  return `${String(date.year()).padStart(4, "0")}-${String(date.month() + 1).padStart(2, "0")}-${String(date.date()).padStart(2, "0")}`;
+}

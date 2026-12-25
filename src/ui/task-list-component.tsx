@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { ColumnType } from "./planning-task-column";
 import { TodoItemComponent } from "./task-item-component";
+import { getTaskPriority } from "../core/services/task-spreader";
 import { TaskPlannerSettings } from "../settings/types";
 import { Consts } from "../types/constants";
 import { Logger } from "../types/logger";
@@ -54,16 +55,15 @@ function GroupHeader({ file, app, onDragStart }: { file: TFile; app: App; onDrag
 }
 
 function getPriorityValue(todo: TaskItem<TFile>): number {
-  if (!todo.attributes || !todo.attributes["priority"]) {
-    return 0;
-  }
-  const priority = todo.attributes["priority"] as string;
+  const priority = getTaskPriority(todo);
+  if (!priority) return 0;
   const priorities: Record<string, number> = {
+    highest: 10,
     critical: 10,
     high: 9,
     medium: 5,
-    low: 3,
-    lowest: -1,
+    low: -1,
+    lowest: -2,
   };
   return priorities[priority] || 0;
 }

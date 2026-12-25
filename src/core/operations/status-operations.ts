@@ -12,6 +12,7 @@ export class StatusOperations {
 
   convertAttributes(line: string): string {
     const parsedLine = this.lineParser.parseLine(line);
+    if (this.lineParser.duplicates(parsedLine.line).length) return line;
     const parsedAttributes = this.lineParser.parseAttributes(parsedLine.line);
     const original: Record<string, string | boolean> = {};
     for (const [key, value] of Object.entries(parsedAttributes.attributes)) original[key.toLowerCase()] = value;
@@ -42,9 +43,9 @@ export class StatusOperations {
       }
 
       const keyLower = key.toLowerCase();
-      if (["critical", "high", "medium", "low", "lowest"].includes(keyLower)) {
+      if (["critical", "high", "medium", "low", "lowest"].includes(keyLower) || (keyLower === "highest" && sourceValue === true)) {
         key = "priority";
-        value = keyLower;
+        value = keyLower === "critical" ? "highest" : keyLower;
       }
       for (const existingKey of Object.keys(converted)) {
         if (existingKey.toLowerCase() === key.toLowerCase()) delete converted[existingKey];
@@ -64,8 +65,36 @@ export class StatusOperations {
     return this.lineParser.lineToString(parsedLine);
   }
 
+  statusDate(text: string, status: TaskStatus, key: string, date: string | undefined): string {
+    const cancellation = status === TaskStatus.Canceled;
+    const custom = !["completion", "completed"].includes(key.toLowerCase());
+    if (custom && this.lineParser.attributeMatches(text, "completion").length) {
+      if (this.lineParser.attributeMatches(text, key).length) throw new Error("Conflicting task dates");
+      key = "completion";
+    }
+    const target = cancellation ? "cancelled" : key;
+    const other = cancellation ? key : "cancelled";
+    const fields = this.lineParser.attributeMatches(text, key);
+    const cancelled = this.lineParser.attributeMatches(text, "cancelled");
+    if (fields.length + cancelled.length > 1) throw new Error("Conflicting task dates. Resolve them before changing status.");
+    if (!date) return this.lineParser.updateAttribute(this.lineParser.updateAttribute(text, key, undefined), "cancelled", undefined);
+    if (this.lineParser.attributeMatches(text, other).length) {
+      const source = (cancellation ? fields : cancelled)[0];
+      const raw = text.slice(source.start, source.end);
+      const replacement = raw.startsWith("(") ? `(${target}:: ${date})` : raw.startsWith("[") ? `[${target}:: ${date}]` : this.lineParser.serializeField(raw, target, date);
+      return text.slice(0, source.start) + replacement + text.slice(source.end);
+    }
+    return this.lineParser.updateAttribute(text, target, date);
+  }
+
   setCheckmark(line: string, checkMark: string): string {
     const parsedLine = this.lineParser.parseLine(line);
+    if (this.settings) {
+      if (this.lineParser.duplicates(parsedLine.line).length) throw new Error("Duplicate fields. Review task metadata before editing.");
+      const status = this.markToStatus(checkMark);
+      const date = status === TaskStatus.Complete || status === TaskStatus.Canceled ? (Completion.completeDate("today") ?? undefined) : undefined;
+      parsedLine.line = this.statusDate(parsedLine.line, status, this.settings.completedDateAttribute, date);
+    }
     parsedLine.checkbox = `[${checkMark}]`;
     return this.lineParser.lineToString(parsedLine);
   }
