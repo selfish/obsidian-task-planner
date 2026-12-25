@@ -1,3 +1,8 @@
+import { ToggleTaskCommand } from "../../src/commands/toggle-task";
+import { ToggleOngoingTaskCommand } from "../../src/commands/toggle-ongoing";
+import { TaskStatus } from "../../src/types/task";
+import { DATE_OPTIONS_WEEK } from "../../src/utils/date-utils";
+import type { Editor, MarkdownView } from "obsidian";
 import { LineParser } from "../../src/core/parsers/line-parser";
 import { StatusOperations } from "../../src/core/operations/status-operations";
 import { DEFAULT_SETTINGS, parseTaskPlannerSettings } from "../../src/settings/types";
@@ -60,4 +65,20 @@ it("aligns editor checkmarks, reopening and cancellation without invoking recurr
   expect(ops.setCheckmark(completed, "-")).toBe(completed.replace("[x]", "[-]").replace("✅", "❌"));
   expect(ops.setCheckmark("- [x] Task (completed:: 2026-08-12)", "-")).toContain("(cancelled::");
   expect(() => ops.setCheckmark("- [ ] Task 📅 2026-08-12 [due:: 2026-08-13]", "x")).toThrow();
+});
+
+it("does not introduce a parallel custom completion field, and rejects conflicts", () => {
+  const original = "Task [completion:: 2024-01-01]";
+  expect(ops.statusDate(original, TaskStatus.Complete, "finished", due)).toBe(`Task [completion:: ${due}]`);
+  expect(ops.statusDate("Task [cancelled:: 2024-01-01]", TaskStatus.Complete, "completion", due)).toBe(`Task [completion:: ${due}]`);
+  expect(() => ops.statusDate(original + " [finished:: 2024-02-02]", TaskStatus.Complete, "finished", due)).toThrow();
+  expect(() => ops.statusDate(original + " ❌ 2026-04-01", TaskStatus.Todo, "completion", undefined)).toThrow();
+  const cancelled = ops.toTask("- [-] Buy ❌ " + due, 0).task!;
+  expect(findTaskDate(cancelled, "completion")?.format("YYYY-MM-DD")).toBe(due);
+});
+it("refuses ambiguous editor toggles and emits ASCII menu dates", () => {
+  const editor = { getCursor: () => ({ line: 0 }), getLine: () => "- [ ] Task [due:: 2026-04-01] 📅 2026-04-02", setLine: jest.fn() };
+  for (const command of [new ToggleTaskCommand(ops), new ToggleOngoingTaskCommand(ops)]) command.editorCallback(editor as unknown as Editor, {} as MarkdownView);
+  expect(editor.setLine).not.toHaveBeenCalled();
+  expect(DATE_OPTIONS_WEEK[1].getDate(1)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
