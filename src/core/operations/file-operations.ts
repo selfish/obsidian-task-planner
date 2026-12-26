@@ -135,7 +135,7 @@ export class FileOperations {
         lines.forEach((raw, index) => {
           if (!fenced.has(index)) sourceLineCounts.set(raw, (sourceLineCounts.get(raw) ?? 0) + 1);
         });
-        identities = resolved.map((item) => this.identity(lines, sourceLineCounts, item as ResolvedTask<unknown>));
+        identities = resolved.map((item) => this.identity(lines, sourceLineCounts, item));
         return this.joinContent(lines, separators);
       });
     } catch (error) {
