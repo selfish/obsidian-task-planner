@@ -11,9 +11,9 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:coverage:whole": "jest --config jest.whole-source.config.js --coverage",
-    "test:coverage:config": "node --test scripts/coverage-config.test.cjs scripts/jest-transformer.test.cjs",
+    "test:coverage:config": "node --test scripts/coverage-config.test.cjs scripts/jest-transformer.test.cjs scripts/tooling-globs.test.cjs",
     "test:e2e": "node --test test/e2e/pinned-launcher.test.mjs test/e2e/current-runtime.test.mjs test/e2e/sibling-plugins.test.mjs && npm run build && node scripts/prepare-e2e-runtime.mjs && xvfb-run -a mocha --timeout 120000 \"test/e2e/**/*.e2e.mjs\"",
-    "lint": "eslint src",
+    "lint": "node --test scripts/lint-ui-copy.test.mjs && eslint src",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
@@ -50,14 +50,14 @@
     "@types/node": "^25.9.9",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "8.72.0",
-    "@typescript-eslint/parser": "8.72.0",
+    "@typescript-eslint/eslint-plugin": "8.73.0",
+    "@typescript-eslint/parser": "8.73.0",
     "chrome-remote-interface": "0.34.0",
     "esbuild": "0.28.2",
     "esbuild-sass-plugin": "3.7.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-obsidianmd": "0.4.2",
+    "eslint-plugin-obsidianmd": "0.5.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "17.13.0",
     "jest": "^30.5.1",
@@ -65,7 +65,7 @@
     "jest-junit": "17.0.0",
     "mocha": "12.0.3",
     "moment": "^2.30.0",
-    "obsidian-launcher": "3.3.0",
+    "obsidian-launcher": "3.5.0",
     "picomatch": "4.0.7",
     "prettier": "^3.9.10",
     "react": "^19.3.1",
@@ -76,7 +76,7 @@
     "ts-jest": "^29.4.15",
     "tslib": "^2.6.0",
     "typescript": "^5.3.0",
-    "typescript-eslint": "8.72.0"
+    "typescript-eslint": "8.73.0"
   },
   "dependencies": {
     "@codemirror/commands": "6.10.2",
@@ -100,6 +100,32 @@
     },
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "4.3.2"
+    },
+    "@jest/reporters@30.5.2": {
+      "glob": "14.0.6"
+    },
+    "jest-config@30.5.2": {
+      "glob": "14.0.6"
+    },
+    "jest-runtime@30.5.2": {
+      "glob": "14.0.6"
+    },
+    "jsdom@26.1.0": {
+      "parse5": "8.1.1"
+    },
+    "@types/jsdom@21.1.7": {
+      "parse5": "8.1.1"
+    },
+    "mocha@12.0.3": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    },
+    "test-exclude@7.0.2": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    },
+    "eslint-plugin-n@17.10.3": {
+      "minimatch": "11.0.10"
     }
   }
 }
