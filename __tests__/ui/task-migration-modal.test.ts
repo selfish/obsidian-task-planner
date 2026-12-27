@@ -17,6 +17,7 @@ function hostElement<T extends HTMLElement>(element: T): T {
       element.appendChild(child);
       return child;
     },
+    createSpan: (options: any) => (element as any).createEl("span", options),
     createDiv: (options: any) => (element as any).createEl("div", options),
   });
   return element;
@@ -98,6 +99,30 @@ it("renders the diff without writing, verifies a backup and restores the exact o
   s.modal.onClose();
   expect(s.el.childElementCount).toBe(0);
 });
+it("distinguishes one change from a skipped line and keeps the diff literal", async () => {
+  const s = setup();
+  s.edit(original.replace("Keep", "<mark>Keep</mark>") + "- [ ] Review [due:: 2026-12-22] 📅 2026-12-23");
+  await s.preview("emoji");
+  expect(s.el.querySelector('[role="status"]')?.textContent).toBe("1 note to review");
+  expect(s.el.querySelector("summary")?.textContent).toContain("1 change · 1 skipped");
+  expect(s.el.querySelector("pre")?.textContent).toContain("<mark>Keep</mark>");
+  expect(s.el.querySelector("mark")).toBeNull();
+  expect(s.el.querySelector("details button")?.getAttribute("aria-label")).toContain("Tasks.md");
+  expect(s.adapter.write).not.toHaveBeenCalled();
+});
+
+it("keeps valid restores available if an unrelated backup is malformed", async () => {
+  const s = setup();
+  await s.preview();
+  await s.apply();
+  s.backups.set("zz.json", "{");
+  await s.preview("restore");
+  expect(s.el.querySelector('[role="status"]')?.textContent).toContain("1 unreadable backup");
+  expect(s.el.querySelector("details button")?.textContent).toBe("Restore this note");
+  expect(await s.apply()).toBe("Restored");
+  expect(s.read()).toBe(original);
+});
+
 it("reports skipped lines and does not offer to apply a conflict", async () => {
   const s = setup();
   s.edit("- [ ] Review [due:: 2026-12-22] 📅 2026-12-23");

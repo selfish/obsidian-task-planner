@@ -67,6 +67,29 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
           row.querySelector("button").click();
         });
       await preview("emoji");
+      // Measure the real diff, not just its container: Obsidian can clip the
+      // very metadata the user needs to inspect on the right of a long line.
+      for (const width of [320, 390, 1260]) {
+        await browser.sendCommand("Emulation.setDeviceMetricsOverride", { width, height: 720, deviceScaleFactor: 1, mobile: false });
+        const review = await browser.execute(async () => {
+          const row = [...document.querySelectorAll(".modal details")].find((el) => el.textContent.includes("Migration.md"));
+          row.open = true;
+          await document.fonts.ready;
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const container = row.closest(".modal-content");
+          const diff = row.querySelector("pre");
+          const button = row.querySelector("button");
+          button.scrollIntoView({ block: "center" });
+          const rect = button.getBoundingClientRect();
+          return {
+            fits: [container, row, diff].every((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1),
+            readable: diff.innerText.includes("[completed:: 2026-10-01]") && diff.innerText.includes("✅ 2026-10-01"),
+            reachable: button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
+          };
+        });
+        assert.deepEqual(review, { fits: true, readable: true, reachable: true }, `Review at ${width}px: ${JSON.stringify(review)}`);
+      }
+      await browser.sendCommand("Emulation.clearDeviceMetricsOverride", {});
       assert.equal(await obsidianPage.read(file), original);
       await apply();
       const converted = original.replace("[completed:: 2026-10-01] [priority:: critical]", "✅ 2026-10-01 🔺");
@@ -74,5 +97,22 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       await preview("restore");
       await apply();
       await browser.waitUntil(async () => (await obsidianPage.read(file)) === original, { timeout: 8000, timeoutMsg: "Rollback did not match" });
+
+      // Restoring Markdown is not the same as successfully downgrading the plugin.
+      await browser.executeObsidian(async ({ app }) => app.plugins.unloadPlugin("task-planner"));
+      for (const [name, sha] of Object.entries(pins)) {
+        const asset = await fs.readFile(path.join(legacy, name));
+        assert.equal(digest(asset), sha);
+        await fs.writeFile(path.join(installed, name), asset);
+      }
+      const downgraded = await browser.executeObsidian(async ({ app }) => {
+        await app.plugins.loadManifests();
+        await app.plugins.loadPlugin("task-planner");
+        const plugin = app.plugins.plugins["task-planner"];
+        return [plugin.manifest.version, plugin.settings.completedDateAttribute];
+      });
+      assert.deepEqual(downgraded, ["2.2.2", "completed"]);
+      assert.deepEqual(await fs.readFile(path.join(installed, "data.json")), settings);
+      assert.equal(await obsidianPage.read(file), original);
     });
   });

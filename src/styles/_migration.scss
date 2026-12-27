@@ -1,0 +1,47 @@
+// Only the review dialog: do not change the board or Obsidian's note styles.
+.task-planner-migration {
+  font-size: var(--font-ui-medium);
+  overflow-wrap: anywhere;
+
+  p { margin: 0 0 var(--size-4-2); }
+  .migration-backup, summary span, .migration-line {
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+  }
+
+  .migration-controls {
+    display: flex;
+    gap: var(--size-4-2);
+    flex-wrap: wrap;
+    margin: var(--size-4-4) 0;
+
+    select { flex: 1 1 max-content; min-width: 0; max-width: 100%; }
+    button { flex: 1 0 auto; }
+  }
+
+  [role="status"], summary { font-weight: var(--font-semibold); }
+  details { border-top: 1px solid var(--background-modifier-border); }
+  summary {
+    padding-block: var(--size-4-2);
+    cursor: var(--cursor-link);
+    &::marker { color: var(--text-muted); }
+    span { display: block; padding-inline-start: 1.1em; font-weight: normal; }
+  }
+  .migration-skip {
+    border-inline-start: 2px solid var(--text-warning);
+    padding-inline-start: var(--size-4-2);
+    font-size: var(--font-ui-small);
+  }
+  pre {
+    margin: 0 0 var(--size-4-3);
+    font: var(--font-ui-small)/1.5 var(--font-monospace);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+    span { display: block; padding: var(--size-2-1) var(--size-4-2); }
+    .migration-line { font-family: var(--font-interface); padding-inline: 0; }
+    .migration-before { background: color-mix(in srgb, var(--color-red) 9%, transparent); }
+    .migration-after { background: color-mix(in srgb, var(--color-green) 11%, transparent); }
+  }
+  details button { margin-block-end: var(--size-4-3); }
+}
