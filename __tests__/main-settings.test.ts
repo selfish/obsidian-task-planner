@@ -49,3 +49,48 @@ describe("TaskPlannerPlugin settings persistence", () => {
     expect(plugin.saveData).toHaveBeenCalledWith(expect.objectContaining({ version: DEFAULT_SETTINGS.version, ignoredFolders: ["Archive", "Templates"] }));
   });
 });
+describe("approved migration defaults", () => {
+  const from = { taskFormat: "dataview", completedDateAttribute: "completed" } as const;
+  const to = { taskFormat: "emoji", completedDateAttribute: "completion" } as const;
+  const original = { ...from, hidden: { option: 4 }, ignoredFolders: ["Archive"] };
+  async function prepare() {
+    const plugin = new TaskPlannerPlugin(new App(), manifest);
+    const load = jest.fn().mockResolvedValue(original);
+    plugin.loadData = load;
+    plugin.saveData = jest.fn().mockResolvedValue(undefined);
+    plugin.refreshPlanningViews = jest.fn();
+    await plugin.loadSettings();
+    const dialog = { containerEl: document.createElement("div") } as NonNullable<(typeof plugin)["wizard"]>;
+    document.body.replaceChildren(dialog.containerEl);
+    plugin["wizard"] = dialog;
+    return { plugin, load, dialog, apply: () => plugin["changeDefaults"](dialog, from, to) };
+  }
+  it("writes just the reviewed pair and keeps the live settings object", async () => {
+    const { plugin, load, apply } = await prepare();
+    const live = plugin.settings;
+    const stored = { ...original, ...to };
+    load.mockResolvedValueOnce(original).mockResolvedValueOnce(stored);
+    await apply();
+    expect(plugin.saveData).toHaveBeenCalledWith(stored);
+    expect(plugin.settings).toBe(live);
+    expect(live).toMatchObject(stored);
+    expect(plugin.refreshPlanningViews).toHaveBeenCalledTimes(1);
+  });
+  it.each(["closed", "newer", "malformed", "disk", "memory", "unload"])("rejects %s previews before saving", async (kind) => {
+    const { plugin, load, dialog, apply } = await prepare();
+    if (kind === "closed") dialog.containerEl.remove();
+    if (kind === "newer") load.mockResolvedValue({ ...original, version: DEFAULT_SETTINGS.version + 1 });
+    if (kind === "malformed") load.mockResolvedValue([]);
+    if (kind === "disk") load.mockResolvedValue(to);
+    if (kind === "memory") plugin.settings.completedDateAttribute = "done";
+    if (kind === "unload") plugin["wizard"] = undefined;
+    await expect(apply()).rejects.toThrow("Settings changed");
+    expect(plugin.saveData).not.toHaveBeenCalled();
+  });
+  it("does not claim success or update active preferences if read-back differs", async () => {
+    const { plugin, apply } = await prepare();
+    await expect(apply()).rejects.toThrow("Unverified defaults");
+    expect(plugin.settings).toMatchObject(from);
+    expect(plugin.refreshPlanningViews).not.toHaveBeenCalled();
+  });
+});

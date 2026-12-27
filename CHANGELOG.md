@@ -17,7 +17,8 @@ All notable changes to Task Planner are documented here. The project follows [Se
 ### Added
 
 - Read Tasks emoji and Dataview-style fields together. Choose the fallback for new fields in **New task metadata**. Neither plugin is required. Tasks still owns recurrence execution. Desktop Obsidian minimum remains 1.13.4.
-- **Review task metadata** previews legacy renames or format conversion. Apply one note at a time. Each application saves a verified plain-text copy of the whole note, which may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires matching converted content at the original path. Downgrading does not undo edits.
+- First run now has a working demo instead of slides. Sample tasks are opt-in and never appended to an existing note.
+- **Review task metadata** guides format selection, conflict resolution, approval and verification. Select each note and optionally update defaults. Verified plain-text backups may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires unchanged converted text at the original path. Earlier writes can remain after an interruption.
 
 ## [2.2.2] - 2026-10-10
 

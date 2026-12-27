@@ -1,151 +1,372 @@
-import { App, Modal, Notice, TFile } from "obsidian";
+import { App, Modal, Notice } from "obsidian";
 
-import { applyNote, previewNote, restoreNote, type MigrationMode, type NotePreview } from "../core/services/task-migration";
-import { ObsidianFile } from "../lib/file-adapter";
+import { button, check, el, icon } from "./setup-elements";
+import { MigrationSession, type Candidate, type Defaults, type Goal, type SaveDefaults, type Scan } from "../lib/migration-session";
 
 import type { TaskPlannerSettings } from "../settings/types";
 
+const formats = { dataview: "Dataview fields", emoji: "Tasks emoji", legacy: "Keep both formats", restore: "Restore a backup" };
+const count = (n: number, name: string) => `${n} ${name}${n === 1 ? "" : "s"}`;
+const describe = (d: Defaults) => `${formats[d.taskFormat]} · ${d.completedDateAttribute}`;
+function totals(scan: Scan) {
+  const changes = scan.rows.reduce((n, r) => n + r.plan.changes.length, 0);
+  const skipped = scan.goal === "restore" ? 0 : scan.rows.reduce((n, r) => n + r.plan.skipped.length, 0);
+  return { changes, skipped };
+}
+
 export class TaskMigrationModal extends Modal {
+  private readonly session: MigrationSession;
   private generation = 0;
-  private folder: string;
+  private chosenNotes = new Set<Candidate>();
+  private update = false;
+  private goal: Goal = "dataview";
+  private scan!: Scan;
+  private busy = false;
+  private body!: HTMLElement;
+  private footer!: HTMLElement;
+  private status!: HTMLElement;
+  private page = 0;
+  private query = "";
+  private issues = false;
   constructor(
     app: App,
     private settings: TaskPlannerSettings,
-    dir: string
+    dir: string,
+    save: SaveDefaults
   ) {
     super(app);
-    this.folder = `${dir}/migration-backups`;
-  }
-  onClose(): void {
-    this.generation++;
-    this.contentEl.empty();
+    this.session = new MigrationSession(app, settings, dir, save);
   }
   onOpen(): void {
     this.setTitle("Review task metadata");
-    this.contentEl.addClass("task-planner-migration");
-    this.contentEl.createEl("p", { text: "Preview changes without editing your notes. Apply them one note at a time." });
-    this.contentEl.createEl("p", { cls: "migration-backup", text: "Before conversion, the plugin saves a plain-text copy of the full note in migration-backups. Backups may sync with your vault." });
-    const controls = this.contentEl.createDiv({ cls: "migration-controls" });
-    const select = controls.createEl("select", { cls: "dropdown", attr: { "aria-label": "Conversion" } });
-    for (const [value, text] of Object.entries({ legacy: "Legacy names only", dataview: "Convert to Dataview", emoji: "Convert to Tasks emoji", restore: "Restore a backup" })) select.createEl("option", { text, value });
-    const scan = controls.createEl("button", { cls: "mod-cta", text: "Preview" });
-    const status = this.contentEl.createEl("p", { attr: { role: "status" } });
-    const results = this.contentEl.createDiv();
-    select.onchange = () => {
-      this.generation++;
-      results.empty();
-      status.empty();
-    };
-    scan.onclick = () => {
-      results.empty();
-      status.setText("Scanning…");
-      const id = ++this.generation;
-      void this.scan(select.value as MigrationMode | "restore", results, id)
-        .then(({ count, unreadable }) => {
-          if (id !== this.generation) return;
-          const warning = unreadable ? ` · ${unreadable} unreadable backup${unreadable === 1 ? "" : "s"} skipped` : "";
-          status.setText(`${count} ${count === 1 ? "note" : "notes"} to review${warning}`);
-        })
-        .catch(() => {
-          if (id === this.generation) status.setText("Scan incomplete. Check vault access and try again.");
-        });
-    };
+    this.contentEl.classList.add("task-planner-migration", "tp-setup");
+    void this.load("legacy", "choose");
   }
-  private ignored(file: TFile): boolean {
-    const note = new ObsidianFile(this.app, file);
-    return note.shouldIgnore() || this.settings.ignoredFolders.some((f) => note.isInFolder(f));
+  onClose(): void {
+    this.generation++;
+    this.session.cancel();
+    if (this.scan) this.scan.rows = [];
+    this.body?.replaceChildren();
+    this.footer?.replaceChildren();
+    this.chosenNotes.clear();
+    this.contentEl.replaceChildren();
+    if (this.busy) new Notice("Review stopped. A write may have finished. Scan again before retrying.");
   }
-  private async scan(choice: MigrationMode | "restore", results: HTMLElement, id: number): Promise<{ count: number; unreadable: number }> {
-    const vault = this.app.vault;
-    const adapter = vault.adapter;
-    let count = 0;
-    let unreadable = 0;
-    if (choice === "restore") {
-      if (!(await adapter.exists(this.folder))) return { count, unreadable };
-      for (const path of (await adapter.list(this.folder)).files.sort().reverse()) {
-        if (id !== this.generation) break;
-        if (!path.endsWith(".json")) continue;
-        let data: { path: string; mode: MigrationMode; before: string };
-        try {
-          data = JSON.parse(await adapter.read(path)) as typeof data;
-        } catch {
-          unreadable++;
-          continue;
-        }
-        if (typeof data?.path !== "string" || typeof data.before !== "string" || !["legacy", "emoji", "dataview"].includes(data.mode)) {
-          unreadable++;
-          continue;
-        }
-        const file = vault.getAbstractFileByPath(data.path);
-        if (!(file instanceof TFile) || file.extension !== "md" || this.ignored(file)) continue;
-        const plan = previewNote(data.before, data.mode);
-        if (plan.changes.length && (await vault.read(file)) === plan.after && id === this.generation) {
-          this.row(results, file, plan, data.mode, true);
-          count++;
-        }
-      }
-    } else {
-      for (const file of vault.getMarkdownFiles()) {
-        if (id !== this.generation) break;
-        if (this.ignored(file)) continue;
-        const plan = previewNote(await vault.read(file), choice);
-        if (id === this.generation && (plan.changes.length || plan.skipped.length)) {
-          this.row(results, file, plan, choice, false);
-          count++;
-        }
-      }
-    }
-    return { count, unreadable };
+  private screen(step: number, title: string, lead: string) {
+    const root = this.contentEl;
+    root.replaceChildren();
+    root.scrollTop = 0;
+    const steps = el(root, "ol", "tp-steps");
+    ["Format", "Review", "Confirm", "Verify"].forEach((label, i) => {
+      const item = el(steps, "li", i < step ? "tp-past" : "");
+      if (i === step) item.setAttribute("aria-current", "step");
+      el(item, "span", "", i < step ? "✓" : String(i + 1));
+      el(item, "b", "", label);
+    });
+    this.body = el(root, "div", "tp-body");
+    const heading = el(this.body, "h2", "", title);
+    heading.tabIndex = -1;
+    if (lead) el(this.body, "p", "tp-lead", lead);
+    this.status = el(this.body, "div", "tp-live");
+    this.status.setAttribute("role", "status");
+    this.footer = el(root, "div", "tp-footer");
+    heading.focus({ preventScroll: true });
   }
-  private row(parent: HTMLElement, file: TFile, plan: NotePreview, mode: MigrationMode, restore: boolean): void {
-    const path = file.path;
-    const details = parent.createEl("details");
-    const summary = details.createEl("summary");
-    summary.createEl("bdi", { text: path });
-    const changes = `${plan.changes.length} ${plan.changes.length === 1 ? "change" : "changes"}`;
-    summary.createSpan({ text: plan.skipped.length ? `${changes} · ${plan.skipped.length} skipped` : changes });
-    for (const { line, reason } of plan.skipped) details.createEl("p", { cls: "migration-skip", text: `Line ${line} skipped: ${reason}` });
-    for (const { line, from, to } of plan.changes) {
-      const diff = details.createEl("pre");
-      diff.createSpan({ cls: "migration-line", text: `Line ${line}` });
-      diff.createSpan({ cls: "migration-before", text: `− ${restore ? to : from}`, attr: { dir: "auto" } });
-      diff.createSpan({ cls: "migration-after", text: `+ ${restore ? from : to}`, attr: { dir: "auto" } });
-    }
-    if (!plan.changes.length) return;
-    const action = restore ? "Restore this note" : "Back up and apply";
-    const button = details.createEl("button", { text: action, attr: { "aria-label": `${action}: ${path}` } });
-    const result = (label: string) => {
-      button.setText(label);
-      button.setAttribute("aria-label", `${label}: ${path}`);
-    };
-    const process = (fn: (text: string) => string) =>
-      this.app.vault.process(file, (current) => {
-        if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file || this.ignored(file)) throw new Error("Note moved or excluded");
-        return fn(current);
+  private async load(goal: Goal, stage: "choose" | "review" | "verify", message = "") {
+    const id = ++this.generation;
+    this.chosenNotes.clear();
+    if (this.scan) this.scan.rows = [];
+    this.update = false;
+    this.query = "";
+    this.page = 0;
+    this.issues = false;
+    this.screen(stage === "verify" ? 3 : stage === "choose" ? 0 : 1, goal === "restore" ? "Checking backups…" : "Checking your notes…", message || "Read only. Nothing is being changed.");
+    const meter = el(this.body, "progress");
+    meter.setAttribute("aria-label", "Scan progress");
+    button(this.footer, "Stop scan", () => this.close());
+    try {
+      const scan = await this.session.scan(goal, (done, total) => {
+        if (id !== this.generation) return;
+        meter.max = total;
+        meter.value = done;
+        this.status.textContent = `${done} of ${total}`;
       });
-    button.onclick = () => {
-      button.disabled = true;
-      const write = restore
-        ? restoreNote(plan, process)
-        : applyNote(
-            plan,
-            async (before) => {
-              const adapter = this.app.vault.adapter;
-              if (!(await adapter.exists(this.folder))) await adapter.mkdir(this.folder);
-              const name = `${this.folder}/${Date.now()}-${crypto.randomUUID()}.json`;
-              const data = JSON.stringify({ path, mode, before });
-              await adapter.write(name, data);
-              if ((await adapter.read(name)) !== data) throw new Error("Backup could not be verified");
-              return before;
-            },
-            process
-          );
-      void write
-        .then(() => result(restore ? "Restored" : "Applied"))
-        .catch(() => {
-          result("Not confirmed");
-          new Notice("Check the note and backup, then preview again. Changed notes are not overwritten.");
-        });
+      if (id !== this.generation) return;
+      this.scan = scan;
+      if (stage === "choose") {
+        scan.rows = []; // Only counts are needed until a format is chosen.
+        this.goal = scan.emoji === scan.inline ? this.settings.taskFormat : scan.emoji > scan.inline ? "emoji" : "dataview";
+        this.choose();
+      } else if (stage === "verify") this.finish(message);
+      else this.review();
+    } catch {
+      if (id !== this.generation) return;
+      this.screen(stage === "verify" ? 3 : 0, "Scan incomplete", `${message} Check vault access and settings. No partial results can be applied.`.trim());
+      if (goal !== "restore") button(this.footer, "Restore a backup", () => void this.load("restore", "review"));
+      button(this.footer, "Retry scan", () => void this.load(goal, stage, message), "mod-cta");
+    }
+  }
+  private choose() {
+    const s = this.scan;
+    this.screen(0, "How should your tasks look?", `${count(s.tasks, "task")} in ${count(s.checked, "note")} checked · ${s.excluded} excluded. No edits yet.`);
+    const group = el(this.body, "fieldset", "tp-choices");
+    group.setAttribute("aria-label", "Conversion");
+    const lead = this.goal;
+    for (const [key, hint, example] of [
+      ["dataview", count(s.inline, "inline field"), "[due:: 2027-01-15] [priority:: high]"],
+      ["emoji", count(s.emoji, "emoji field"), "📅 2027-01-15 ⏫"],
+      ["legacy", "Rename old fields only", "completed → completion · critical → highest"],
+    ] as const) {
+      const option = el(group, "label", "tp-choice");
+      const radio = el(option, "input");
+      radio.type = "radio";
+      radio.name = "tp-format";
+      radio.value = key;
+      radio.checked = this.goal === key;
+      radio.onchange = () => {
+        this.goal = key;
+      };
+      const copy = el(option, "div");
+      const label = el(copy, "div", "tp-choice-title");
+      el(label, "strong", "", formats[key]);
+      if (key === lead) el(label, "small", "tp-tag", s.emoji === s.inline ? "Current default" : "Most used");
+      el(label, "span", "tp-count", hint);
+      el(copy, "code", "", example);
+    }
+    el(this.body, "p", "tp-hint", "Using Tasks? Match Settings → Tasks → Task format. The suggestion comes from your notes, not other plugins.");
+    button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
+    button(this.footer, "Preview changes", () => void this.load(this.goal, "review"), "mod-cta");
+  }
+  private tally() {
+    const s = this.scan;
+    const { skipped, changes } = totals(s);
+    const restoring = s.goal === "restore";
+    this.status.textContent = restoring ? `${count(s.rows.length, "matching note")} · ${s.unmatched} unavailable or older` : `${count(changes, "change")} · ${skipped} skipped · ${count(s.checked, "note")} checked · ${s.excluded} excluded`;
+  }
+  private summary() {
+    const s = this.scan;
+    this.tally();
+    if (s.unreadable) el(this.body, "p", "tp-warn", `${count(s.unreadable, "unreadable backup")} skipped. Check the backup folder.`);
+    if (s.warnings.length) {
+      const more = el(this.body, "details", "tp-warn");
+      el(more, "summary", "", `${count(s.warnings.length, "manual check")} · settings and queries`);
+      for (const text of s.warnings) el(more, "p", "", text);
+      for (const path of s.queries) el(more, "bdi", "tp-file", path);
+    }
+  }
+  private review() {
+    const s = this.scan;
+    const restoring = s.goal === "restore";
+    this.screen(
+      1,
+      restoring ? "What should we restore?" : `Review · ${formats[s.goal]}`,
+      restoring
+        ? "Only unchanged matches are available. Compare the original before restoring."
+        : s.rows.length
+          ? s.rows.length === 1
+            ? "Review the changes below. Skipped lines stay untouched."
+            : "Open a note to review and include it. Skipped lines stay untouched."
+          : s.to
+            ? "Review the default for new tasks."
+            : "No edits needed for the supported fields."
+    );
+    this.summary();
+    button(this.footer, "Back", () => void this.load("legacy", "choose"));
+    if (s.rows.length) button(this.footer, "Rescan", () => void this.load(s.goal, "review"), "tp-plain");
+    const action = button(this.footer, "Continue", () => this.confirm(), "mod-cta");
+    const sync = () => {
+      action.disabled = !this.chosenNotes.size && !this.update;
+      action.textContent = this.chosenNotes.size ? `Review ${count(this.chosenNotes.size, "note")}` : this.update ? "Review defaults" : "Continue";
     };
+    if (s.to) {
+      const panel = el(this.body, "div", "tp-defaults");
+      check(panel, restoring ? "Restore previous Planner defaults" : "Also match new tasks", this.update, (v) => {
+        this.update = v;
+        sync();
+      });
+      el(panel, "div", "tp-hint", `${describe(s.from)} → ${describe(s.to)}`);
+    }
+    sync();
+    if (!s.rows.length) {
+      el(this.body, "p", "tp-empty", restoring ? "No matching notes. Edited or moved notes need a manual comparison with migration-backups." : s.tasks ? "Check Tasks settings and external queries separately." : "No supported task lines found. Check your excluded folders.");
+      if (!s.to) {
+        action.remove();
+        button(this.footer, "Close", () => this.close(), "mod-cta");
+      }
+      return;
+    }
+    if (s.rows.length === 1) {
+      this.row(el(this.body, "div", "tp-list"), s.rows[0], restoring, sync).open = true;
+      return;
+    }
+    const bar = el(this.body, "div", "tp-tools");
+    const search = el(bar, "input");
+    search.type = "search";
+    search.placeholder = "Find a note";
+    search.value = this.query;
+    search.setAttribute("aria-label", "Find a note");
+    const list = el(this.body, "div", "tp-list");
+    const render = () => {
+      list.replaceChildren();
+      const rows = s.rows.filter((r) => (!this.issues || r.plan.skipped.length) && r.path.toLowerCase().includes(this.query.toLowerCase()));
+      if (!rows.length) el(list, "p", "tp-hint", "No matching notes.");
+      const start = this.page * 12;
+      for (const row of rows.slice(start, start + 12)) this.row(list, row, restoring, sync);
+      if (rows.length > 12) {
+        const pager = el(list, "div", "tp-tools");
+        const move = (delta: number) => {
+          this.page += delta;
+          render();
+          search.focus();
+        };
+        button(pager, "Previous", () => move(-1)).disabled = !start;
+        el(pager, "span", "tp-hint", `${start + 1}–${Math.min(start + 12, rows.length)} of ${rows.length}`);
+        button(pager, "Next", () => move(1)).disabled = start + 12 >= rows.length;
+      }
+    };
+    search.oninput = () => {
+      this.query = search.value;
+      this.page = 0;
+      render();
+    };
+    if (totals(s).skipped)
+      check(bar, "Skipped only", this.issues, (checked) => {
+        this.issues = checked;
+        this.page = 0;
+        render();
+      });
+    render();
+  }
+  private row(list: HTMLElement, row: Candidate, restore: boolean, sync: () => void) {
+    const { path, plan } = row;
+    const details = el(list, "details", "tp-note");
+    const line = el(details, "summary");
+    el(line, "bdi", "", path);
+    el(line, "span", "tp-count", count(plan.changes.length, "change") + (!restore && plan.skipped.length ? ` · ${plan.skipped.length} skipped` : ""));
+    const show = () => details.classList.toggle("tp-selected", this.chosenNotes.has(row));
+    show();
+    const expand = () => {
+      if (!details.open || details.childElementCount > 1) return;
+      if (row.backup) el(details, "div", "tp-hint", row.backup);
+      const source = plan.before.split(/\r\n?|\n/);
+      if (!restore)
+        for (const conflict of plan.conflicts ?? []) {
+          const warning = el(details, "div", "tp-warn");
+          const label = el(warning, "label", "tp-resolution", `Line ${conflict.line} · Duplicate ${conflict.key}. Keep one:`);
+          const select = el(label, "select", "dropdown");
+          el(select, "option", "", "Leave unchanged").value = "";
+          for (const value of conflict.values) el(select, "option", "", value).value = value;
+          select.value = row.choices?.[conflict.line] ?? "";
+          if (!select.value) el(warning, "code", "", conflict.text).dir = "auto";
+          select.onchange = () => {
+            this.session.resolve(this.scan, row, conflict.line, select.value);
+            this.chosenNotes.delete(row);
+            this.tally();
+            sync();
+            const fresh = this.row(list, row, restore, sync);
+            details.replaceWith(fresh);
+            fresh.open = true;
+            fresh.querySelector("summary")?.focus();
+          };
+        }
+      if (!restore)
+        for (const { line, reason } of plan.skipped) {
+          if (plan.conflicts?.some((c) => c.line === line)) continue;
+          const warning = el(details, "div", "tp-warn");
+          el(warning, "code", "", source[line - 1]).dir = "auto";
+          el(warning, "span", "", `Line ${line}: ${reason.replace(/\.$/u, "")}. `);
+          button(warning, "Open source", () => void this.openSource(row, line), "tp-plain");
+        }
+      for (const { line, from, to } of plan.changes) {
+        const diff = el(details, "pre");
+        el(diff, "span", "migration-line", `Line ${line}`);
+        el(diff, "span", "migration-before", `− ${restore ? to : from}`).dir = "auto";
+        el(diff, "span", "migration-after", `+ ${restore ? from : to}`).dir = "auto";
+      }
+      if (plan.changes.length)
+        check(details, restore ? "Restore this note" : "Include this note", this.chosenNotes.has(row), (yes) => {
+          if (yes) this.chosenNotes.add(row);
+          else this.chosenNotes.delete(row);
+          show();
+          sync();
+        }).setAttribute("aria-label", `${restore ? "Restore" : "Include"} ${path}`);
+    };
+    details.ontoggle = () => {
+      expand();
+      if (details.open && this.scan.rows.length > 1) details.scrollIntoView?.({ block: "nearest" });
+    };
+    return details;
+  }
+  private async openSource(row: Candidate, line: number) {
+    try {
+      if (row.file.path !== row.path || this.app.vault.getAbstractFileByPath(row.path) !== row.file) throw new Error("Moved");
+      await this.app.workspace.getLeaf("tab").openFile(row.file, { eState: { line: line - 1 } });
+      this.close();
+      new Notice("After editing, reopen the metadata review. Selections were cleared.");
+    } catch {
+      new Notice("Could not open that note. Rescan to check its location.");
+    }
+  }
+  private confirm() {
+    const s = this.scan;
+    const restoring = s.goal === "restore";
+    this.screen(2, restoring ? "Restore your selection?" : "Ready to apply?", `${formats[s.goal]} · ${count(this.chosenNotes.size, "note")} selected`);
+    for (const row of this.chosenNotes) {
+      const item = el(this.body, "div", "tp-record");
+      el(item, "bdi", "", row.path);
+      el(item, "span", "tp-count", count(row.plan.changes.length, "change"));
+    }
+    if (this.update && s.to) el(this.body, "p", "tp-defaults", `Planner defaults: ${describe(s.from)} → ${describe(s.to)}`);
+    else el(this.body, "p", "tp-hint", "New task defaults won’t change.");
+    const decisions = [...this.chosenNotes].reduce((n, r) => n + Object.keys(r.choices ?? {}).length, 0);
+    if (decisions) el(this.body, "p", "tp-warn", `${count(decisions, "duplicate field")} will be reduced to your chosen value.`);
+    const backup = el(this.body, "div", "tp-backup");
+    icon(backup, "shield-check");
+    el(backup, "span", "", this.chosenNotes.size ? "Full notes are saved in plain text in migration-backups and may sync. Keep your own copy. If a write fails, previous changes remain." : "Only Planner defaults will change. The previous values are saved in migration-backups.");
+    button(this.footer, "Back", () => this.review());
+    button(this.footer, restoring ? "Back up and restore" : "Back up and apply", () => void this.commit(), "mod-cta");
+  }
+  private async commit() {
+    if (this.busy) return;
+    this.busy = true;
+    const id = ++this.generation;
+    const s = this.scan;
+    this.screen(3, "Checking your selection…", "Stay here while Planner saves and verifies each change.");
+    try {
+      const result = await this.session.commit(s, this.chosenNotes, this.update, (label) => {
+        if (id === this.generation) this.status.textContent = label;
+      });
+      if (id !== this.generation) return;
+      this.busy = false;
+      if (result.failed) {
+        this.failure(result.failed, result.verified, result.reason);
+        return;
+      }
+      const summary = [result.verified ? `${count(result.verified, "note")} verified.` : "", result.settingsSaved ? "Planner defaults saved." : ""].filter(Boolean).join(" ");
+      await this.load(s.goal, "verify", summary);
+    } catch {
+      if (id === this.generation) this.failure("Review expired", 0);
+    } finally {
+      this.busy = false;
+    }
+  }
+  private failure(where: string, verified: number, reason = "Check the note, settings and backup before retrying.") {
+    this.screen(3, "Stopped · not confirmed", `${count(verified, "note")} verified before stopping at ${where}. ${reason}`);
+    button(this.footer, "Restore a backup", () => void this.load("restore", "review"));
+    button(this.footer, "Scan again", () => void this.load(this.scan.goal, "review"), "mod-cta");
+  }
+  private finish(message: string) {
+    const s = this.scan;
+    const restore = s.goal === "restore";
+    const pending = s.rows.length || s.to || s.warnings.length;
+    this.screen(3, restore ? "Restore verified" : pending ? "Some checks remain" : !s.tasks ? "No supported tasks found" : s.goal === "legacy" ? "Legacy names checked" : "Supported fields match", message);
+    this.summary();
+    if (!restore) {
+      if (s.to) el(this.body, "p", "tp-warn", `New tasks still use ${describe(s.from)}.`);
+      el(this.body, "p", "tp-hint", "Only supported fields in included notes were checked. In Tasks, check the format and global filter. Test your queries separately.");
+      button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
+    }
+    if (s.rows.length || s.to || restore) button(this.footer, restore ? "Check formats" : "Review remaining", () => (restore ? void this.load("legacy", "choose") : this.review()));
+    button(this.footer, "Done", () => this.close(), "mod-cta");
   }
 }

@@ -4,7 +4,7 @@
 
 Task Planner turns Markdown checkboxes across your notes into a drag-and-drop time-planning board for Today, backlog, overdue, and future horizons. Move a card and its source task updates in place.
 
-> **Upgrading from 2.2.2?** This branch describes an unreleased preview. You do not need to convert your notes. But even without migration, a status toggle can change a date and a priority shortcut can change what your queries find. Read the [upgrade checklist and recovery steps](docs/UPGRADE.md) before editing. See the [field and command reference](docs/TASK-METADATA.md) for examples, or the [2.2.2 README](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md) for the released plugin.
+> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** This preview never converts notes on startup. Choose **Review task metadata** in the board’s **⋯** menu for a guided check. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
 
 [Install from Obsidian's plugin directory](https://obsidian.md/plugins?id=task-planner)
 
@@ -85,7 +85,7 @@ Choose **Settings → Task Planner → Task attributes → New task metadata** f
 
 Planner recognizes a subset of recurrence, dependency and completion-action syntax. It does not execute those rules. **Complete recurring tasks in Tasks** to generate their next occurrence. Tasks reads one format at a time and may miss dates before unknown fields. Planner does not reorder fields to work around that. Use **Set task due date** to explicitly resolve duplicate due dates; otherwise [review conflicts in the note](docs/TASK-METADATA.md#conflicts).
 
-**Optional migration:** run **Review task metadata**. Choose legacy names only, Dataview or Tasks emoji. Preview scans eligible Markdown notes and shows changes and skipped lines. No note changes on startup or preview. Expand a note and choose **Back up and apply** to change just that note. Backups contain the complete original note in plain text in the plugin’s `migration-backups` folder and may sync. Keep your own backup before uninstalling. To undo, select **Restore a backup**, preview and restore the note. Automatic restoration requires the same path and unchanged converted text. If you edited the note, compare it manually with the backup instead.
+**Want one format?** Run **Task Planner: Review task metadata**. Compare the exact changes, resolve duplicate dates or priorities, and choose notes and defaults separately. Backups are plain text and may sync. [How to restore](docs/UPGRADE.md#restore-a-note)
 
 With the default inline format, the `due` attribute and no existing fields, shortcuts expand like this:
 
@@ -124,7 +124,7 @@ See [command IDs and hotkeys](docs/TASK-METADATA.md#commands-and-hotkeys). On a 
 - **Mark task as ongoing / unchecked** — toggle in-progress status and clear the status date
 - **Complete line attributes** — expand enabled date, priority, and custom shortcuts
 - **Set task due date** — choose, change, or remove the current task's due date
-- **Review task metadata** — [preview, apply or restore a conversion](docs/UPGRADE.md#optional-migration) one note at a time
+- **Review task metadata** — [check formats, preview changes or restore backups](docs/UPGRADE.md#optional-migration)
 
 ## Configuration
 

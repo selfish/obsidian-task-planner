@@ -1,6 +1,6 @@
 # Task metadata reference
 
-This describes the **unreleased preview**, not the published 2.2.2 plugin. [Upgrading? Start with the checklist, migration and recovery guide.](UPGRADE.md)
+This describes the **unreleased preview**, not the published 2.2.2 plugin. [Upgrade and recovery](UPGRADE.md)
 
 Task Planner works on the Markdown in your notes. It does not need a connection to Tasks or Dataview. Planner uses dates, priorities and checkbox marks for planning. Understanding a field does **not** mean running the feature it describes.
 
@@ -76,7 +76,7 @@ In the command palette, search for **Task Planner** followed by the name below. 
 | Set task due date | `set-task-due-date` | Opens the date picker for a task, even with shortcuts disabled. |
 | Mark task as checked / unchecked | `toggle-task` | Changes the checkbox **and** status date. |
 | Mark task as ongoing / unchecked | `toggle-ongoing-task` | Changes the checkbox and clears a status date. |
-| Review task metadata (new) | `review-task-metadata` | Opens [conversion and recovery](UPGRADE.md#optional-migration). Opening it does not change notes. |
+| Review task metadata (new) | `review-task-metadata` | Opens the [wizard](UPGRADE.md#optional-migration) from the command palette or the board’s **⋯** menu. Scanning never changes notes. |
 
 ### What edits change
 
@@ -116,7 +116,7 @@ Switching directly between done and canceled **replaces** the old status date an
 
 `- [ ] Book 📅 2026-12-28 [due:: 2026-12-29]` has two due dates. It is **not** the same as mixing a due date and a priority in different formats.
 
-- Repeated recognized shared fields count even if the values agree. `completed`, `completion` and `✅` count as one kind of field. Board writes can be blocked even when changing a different property. Planner editor status commands refuse duplicates; shortcut conversion leaves the line alone. Migration reports the skip.
+- Repeated shared fields count even if the values agree. `completed`, `completion` and `✅` count as one kind. Board writes and editor status commands can be blocked, and shortcuts leave the line alone. The wizard offers a choice for a single duplicated due date or priority (up to eight occurrences) when the remaining line can be converted safely. It never chooses a value for you. Changing a choice clears that note’s approval.
 - **Due date exception:** place the cursor on the task and run **Set task due date**. Saving replaces the matching dates with one choice; removing clears them. It also removes recognized relative-date shortcuts. Cancel to leave the line alone. This is not a general conflict resolver.
 - For other duplicates, compare the original values and edit the source manually. Keep one representation. Completion **and** cancellation are distinct fields, but having both blocks a status change and migration. Confirm the intended status and retain the correct event date; move any history into ordinary prose.
 - Shortcuts and arbitrary custom fields are outside the shared duplicate check. Do not rely on it to validate all metadata. If the note changed since the board loaded, reopen it and check the current line before retrying.

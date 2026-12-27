@@ -51,22 +51,37 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       assert.deepEqual(result, { version, extra: "keep", key: "completed", format: "dataview", siblings: [sibling] });
       assert.equal(await obsidianPage.read(file), original);
       await browser.executeObsidianCommand("task-planner:review-task-metadata");
-      const preview = async (mode) => {
-        await browser.execute((mode) => {
-          const select = document.querySelector('select[aria-label="Conversion"]');
-          select.value = mode;
-          select.dispatchEvent(new Event("change"));
-          select.nextElementSibling.click();
-        }, mode);
-        await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".modal details")].some((el) => el.textContent.includes("Migration.md") && el.querySelector("button"))), { timeout: 10000, timeoutMsg: "Missing migration preview" });
+      const press = async (text) => {
+        await browser.waitUntil(
+          () =>
+            browser.execute((text) => {
+              const button = [...document.querySelectorAll(".task-planner-migration button")].find((el) => el.textContent === text && !el.disabled);
+              if (!button) return false;
+              button.click();
+              return true;
+            }, text),
+          { timeout: 10000, timeoutMsg: `Missing wizard action: ${text}` }
+        );
       };
-      const apply = () =>
-        browser.execute(() => {
-          const row = [...document.querySelectorAll(".modal details")].find((el) => el.textContent.includes("Migration.md"));
+      const waitFor = async (selector) => browser.waitUntil(() => browser.execute((selector) => !!document.querySelector(`.task-planner-migration ${selector}`), selector), { timeout: 10000, timeoutMsg: `Missing wizard control: ${selector}` });
+      const expand = async () => {
+        await waitFor(".tp-note");
+        await browser.execute(() => {
+          const row = [...document.querySelectorAll(".tp-note")].find((el) => el.querySelector("bdi")?.textContent === "Migration.md");
+          if (!row) throw Error("Missing migration note");
           row.open = true;
-          row.querySelector("button").click();
         });
-      await preview("emoji");
+        await waitFor(".tp-note[open] input[type=checkbox]");
+      };
+      const chooseNote = async () => {
+        await browser.execute(() => document.querySelector(".tp-note[open] input").click());
+        await press("Review 1 note");
+      };
+      await waitFor('input[value="emoji"]');
+      await browser.execute(() => document.querySelector(".task-planner-migration input[value=emoji]").click());
+      await press("Preview changes");
+      await expand();
+      assert.deepEqual(await browser.execute(() => [document.querySelector(".tp-defaults input").checked, document.querySelector(".tp-note[open] select").value, document.querySelector(".task-planner-migration .mod-cta").disabled]), [false, "", true]);
       // Measure the real diff, not just its container: Obsidian can clip the
       // very metadata the user needs to inspect on the right of a long line.
       for (const width of [320, 390, 1260]) {
@@ -78,11 +93,11 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const container = row.closest(".modal-content");
           const diff = row.querySelector("pre");
-          const button = row.querySelector("button");
+          const button = row.querySelector("input");
           button.scrollIntoView({ block: "center" });
           const rect = button.getBoundingClientRect();
           return {
-            fits: [container, row, diff].every((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1),
+            fits: [container, row, diff, row.closest(".tp-body"), container.querySelector(".tp-footer")].every((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1),
             readable: diff.innerText.includes("[completed:: 2026-10-01]") && diff.innerText.includes("✅ 2026-10-01"),
             reachable: button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
           };
@@ -91,13 +106,51 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       }
       await browser.sendCommand("Emulation.clearDeviceMetricsOverride", {});
       assert.equal(await obsidianPage.read(file), original);
-      await apply();
+      await chooseNote();
+      assert.equal(await obsidianPage.read(file), original);
+      await press("Back");
+      await press("Review 1 note");
+      await press("Back up and apply");
       const converted = original.replace("[completed:: 2026-10-01] [priority:: critical]", "✅ 2026-10-01 🔺");
       await browser.waitUntil(async () => (await obsidianPage.read(file)) === converted, { timeout: 8000, timeoutMsg: "Conversion did not match" });
-      await preview("restore");
-      await apply();
+      await press("Restore a backup");
+      await expand();
+      await chooseNote();
+      await press("Back up and restore");
       await browser.waitUntil(async () => (await obsidianPage.read(file)) === original, { timeout: 8000, timeoutMsg: "Rollback did not match" });
 
+      await press("Done");
+      // Exercise a second pass with an explicit per-line decision, new-task defaults,
+      // and a fresh dialog (no in-memory undo history).
+      if (sibling === "dataview") {
+        await browser.executeObsidianCommand("task-planner:review-task-metadata");
+        await waitFor('input[value="emoji"]');
+        await browser.execute(() => document.querySelector(".task-planner-migration input[value=emoji]").click());
+        await press("Preview changes");
+        await expand();
+        await browser.execute(() => {
+          const picker = document.querySelector(".tp-note[open] select");
+          picker.value = "2026-04-01";
+          picker.dispatchEvent(new Event("change"));
+          document.querySelector(".tp-defaults input").click();
+        });
+        await waitFor(".tp-note[open] input");
+        await chooseNote();
+        await press("Back up and apply");
+        await press("Done");
+        assert.equal(await obsidianPage.read(file), converted.replace("[due:: 2026-02-12] 📅", "📅"));
+        const saved = JSON.parse(await fs.readFile(path.join(installed, "data.json"), "utf8"));
+        assert.deepEqual(saved, { ...JSON.parse(settings.toString()), taskFormat: "emoji", completedDateAttribute: "completion" });
+        await browser.executeObsidianCommand("task-planner:review-task-metadata");
+        await press("Restore a backup");
+        await expand();
+        await browser.execute(() => document.querySelector(".tp-defaults input").click());
+        await chooseNote();
+        await press("Back up and restore");
+        await press("Done");
+        assert.equal(await obsidianPage.read(file), original);
+        assert.deepEqual(JSON.parse(await fs.readFile(path.join(installed, "data.json"), "utf8")), { ...JSON.parse(settings.toString()), taskFormat: "dataview" });
+      }
       // Restoring Markdown is not the same as successfully downgrading the plugin.
       await browser.executeObsidian(async ({ app }) => app.plugins.unloadPlugin("task-planner"));
       for (const [name, sha] of Object.entries(pins)) {
@@ -112,7 +165,50 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
         return [plugin.manifest.version, plugin.settings.completedDateAttribute];
       });
       assert.deepEqual(downgraded, ["2.2.2", "completed"]);
-      assert.deepEqual(await fs.readFile(path.join(installed, "data.json")), settings);
+      if (sibling !== "dataview") assert.deepEqual(await fs.readFile(path.join(installed, "data.json")), settings);
       assert.equal(await obsidianPage.read(file), original);
     });
   });
+describe("First run and board entry", function () {
+  before(async () => startObsidian());
+  after(() => stopObsidian());
+  it("moves a demo card without adding notes, opens the board and starts a read-only review from its menu", async () => {
+    const waitFor = async (selector) => browser.waitUntil(() => browser.execute((selector) => Boolean(document.querySelector(selector)), selector), { timeout: 12000, timeoutMsg: selector });
+    const click = async (selector) => browser.execute((selector) => document.querySelector(selector).click(), selector);
+    await waitFor(".onboarding-modal .tp-card");
+    const paths = () =>
+      browser.executeObsidian(({ app }) =>
+        app.vault
+          .getMarkdownFiles()
+          .map((f) => f.path)
+          .sort()
+      );
+    const before = await paths();
+    const demo = await browser.execute(() => {
+      const read = () => document.querySelector(".tp-demo code").textContent;
+      const today = read();
+      const btn = document.querySelector(".tp-demo button");
+      btn.focus();
+      btn.click();
+      const moved = Boolean(document.querySelector(".tp-lane:last-child .tp-card")) && read() !== today;
+      btn.click();
+      return [moved, read() === today, document.activeElement === btn, document.querySelector(".onboarding-modal input").checked];
+    });
+    assert.deepEqual(demo, [true, true, true, false]);
+    await click(".onboarding-modal .mod-cta");
+    const menu = '.workspace-leaf-content[data-type="task-planner.planning"] .view-action[aria-label="More options"]';
+    await waitFor(menu);
+    await click(menu);
+    await waitFor(".menu .menu-item");
+    assert.equal(
+      await browser.execute(() => {
+        const item = [...document.querySelectorAll(".menu .menu-item")].find((e) => e.textContent.includes("Review task metadata"));
+        item?.click();
+        return Boolean(item);
+      }),
+      true
+    );
+    await waitFor(".tp-choices");
+    assert.deepEqual(await paths(), before);
+  });
+});

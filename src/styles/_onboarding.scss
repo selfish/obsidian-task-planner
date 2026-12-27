@@ -1,201 +1,183 @@
-// Onboarding modal styles
-// Target the modal container to control sizing
-.modal:has(.onboarding-modal) {
-  width: 420px;
-  max-width: 90vw;
-}
-
-// contentEl gets the .onboarding-modal class
-.onboarding-modal {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--size-4-6) var(--size-4-4);
-  text-align: center;
-}
-
-.onboarding-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: var(--size-4-4);
-  border-radius: var(--radius-l);
-  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-  color: var(--interactive-accent);
-
-  svg {
-    width: 32px;
-    height: 32px;
+// The two setup flows share typography, focus treatment and native actions.
+.modal:has(.tp-setup) {
+  width: min(636px, 94vw);
+  max-width: 94vw;
+  max-height: 92vh;
+  padding: clamp(14px, 3vw, 26px);
+  .modal-title {
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+    font-weight: var(--font-semibold);
+  }
+  &:has(.onboarding-modal) {
+    width: min(490px, 94vw);
   }
 }
-
-.onboarding-title {
-  margin: 0 0 var(--size-4-2) 0;
-  font-size: var(--font-ui-large);
-  font-weight: var(--font-semibold);
-  color: var(--text-normal);
-}
-
-.onboarding-description {
-  margin: 0 0 var(--size-4-4) 0;
+.modal-content.tp-setup {
+  --tp-tint: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+  --tp-edge: var(--background-modifier-border);
+  --tp-muted: color-mix(in srgb, var(--text-muted) 78%, var(--text-normal));
+  direction: ltr;
+  text-align: start;
   font-size: var(--font-ui-medium);
-  color: var(--text-muted);
-  line-height: var(--line-height-normal);
-
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  padding: 2px;
+  h2 {
+    margin: 0;
+    font-size: 1.45em;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+  h2:focus {
+    outline: none;
+  }
   p {
     margin: 0;
   }
-}
-
-.onboarding-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-  width: 100%;
-  margin-bottom: var(--size-4-4);
-  text-align: left;
-}
-
-.onboarding-step {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-3);
-  padding: var(--size-4-2) var(--size-4-3);
-  background: var(--background-secondary);
-  border-radius: var(--radius-m);
-}
-
-.onboarding-step-number {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
-  color: var(--text-on-accent);
-  background: var(--interactive-accent);
-  border-radius: 50%;
-}
-
-.onboarding-step-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  color: var(--text-muted);
-
-  svg {
-    width: 16px;
-    height: 16px;
+  .tp-lead {
+    margin-block: 6px 16px;
+    color: var(--tp-muted);
   }
-}
-
-.onboarding-step-text {
-  flex: 1;
-  font-size: var(--font-ui-small);
-  color: var(--text-normal);
-  line-height: var(--line-height-tight);
-}
-
-.onboarding-note {
-  width: 100%;
-  margin-bottom: var(--size-4-4);
-  padding: var(--size-4-2) var(--size-4-3);
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-  background: var(--background-secondary);
-  border-radius: var(--radius-m);
-  border-left: 3px solid var(--interactive-accent);
-  text-align: left;
-}
-
-.onboarding-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-1);
-  width: 100%;
-  margin-bottom: var(--size-4-4);
-  padding: var(--size-4-2);
-  background: var(--background-secondary);
-  border-radius: var(--radius-m);
-  text-align: left;
-}
-
-.onboarding-preview-item {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  padding: var(--size-4-1) var(--size-4-2);
-  font-size: var(--font-ui-small);
-  background: var(--background-primary);
-  border-radius: var(--radius-s);
-}
-
-.onboarding-preview-checkbox {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--text-faint);
-
-  svg {
-    width: 14px;
-    height: 14px;
+  .tp-hint,
+  .tp-count {
+    font-size: var(--font-ui-small);
+    color: var(--tp-muted);
   }
-}
-
-.onboarding-preview-text {
-  flex: 1;
-  color: var(--text-normal);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.onboarding-preview-tag {
-  flex-shrink: 0;
-  padding: 2px 6px;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-  border-radius: var(--radius-s);
-}
-
-.onboarding-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-  width: 100%;
-
+  .tp-tools,
+  .tp-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tp-footer {
+    border-top: 1px solid var(--tp-edge);
+    padding-top: 14px;
+    margin-top: 16px;
+  }
   button {
-    width: 100%;
-    padding: var(--size-4-2) var(--size-4-4);
-    font-size: var(--font-ui-medium);
-    border-radius: var(--radius-m);
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-
-    &.mod-cta {
-      font-weight: var(--font-medium);
-    }
+    min-height: 34px;
+    height: auto;
+    white-space: normal;
+    padding-block: 6px;
+    max-width: 100%;
+    line-height: 1.3;
   }
-}
-
-.onboarding-secondary-btn {
-  background: transparent;
-  border: 1px solid var(--background-modifier-border);
-  color: var(--text-muted);
-
-  &:hover {
-    background: var(--background-modifier-hover);
+  button.mod-cta {
+    background-color: color-mix(in srgb, var(--interactive-accent) 82%, black);
+    margin-inline-start: auto;
+    font-weight: var(--font-semibold);
+  }
+  button.tp-plain {
+    color: color-mix(in srgb, var(--text-accent) 65%, var(--text-normal));
+    background: none;
+    box-shadow: none;
+    padding-inline: 8px;
+  }
+  button.tp-plain:hover {
+    background: var(--tp-tint);
+  }
+  button:focus-visible,
+  summary:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: -2px;
+  }
+  .tp-symbol {
+    display: inline-flex;
+    color: color-mix(in srgb, var(--text-accent) 65%, var(--text-normal));
+  }
+  .tp-check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 34px;
+    cursor: var(--cursor-link);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    margin: 0;
+    flex: none;
+    accent-color: var(--interactive-accent);
+  }
+  code {
+    display: block;
+    font: var(--font-ui-small)/1.6 var(--font-monospace);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     color: var(--text-normal);
+    background: none;
+    padding: 0;
+  }
+  .tp-error {
+    color: var(--text-error);
+  }
+  .tp-demo {
+    border: 1px solid var(--tp-edge);
+    border-radius: var(--radius-l);
+    padding: 14px;
+    background: var(--background-secondary);
+  }
+  .tp-board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tp-lane {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: var(--font-ui-small);
+  }
+  .tp-lane:has(.tp-card) strong {
+    color: color-mix(in srgb, var(--text-accent) 65%, var(--text-normal));
+  }
+  .tp-lane:not(:has(.tp-card))::after {
+    content: "";
+    flex: 1;
+    border: 1px dashed var(--background-modifier-border-hover);
+    border-radius: var(--radius-m);
+  }
+  .tp-card:active {
+    cursor: grabbing;
+  }
+  .tp-card {
+    cursor: grab;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    font-size: var(--font-ui-medium);
+    padding: 12px 10px;
+    background: var(--background-primary);
+    border-radius: var(--radius-m);
+    box-shadow: var(--shadow-s);
+  }
+  .tp-demo code {
+    margin: 14px 0 4px;
+    text-wrap: balance;
+  }
+  .tp-review-link {
+    margin: 12px 0 6px;
+    text-align: start;
+    justify-content: flex-start;
+  }
+  @media (max-width: 450px) {
+    .tp-demo {
+      padding: 10px;
+    }
+    .tp-card {
+      padding: 8px;
+    }
+    .tp-board {
+      gap: 7px;
+    }
+    .tp-footer {
+      gap: 6px;
+    }
+    button {
+      padding-inline: 10px;
+    }
   }
 }
