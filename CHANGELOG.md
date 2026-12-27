@@ -4,6 +4,21 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 ## [Unreleased]
 
+### Task metadata preview — read before upgrading from 2.2.2
+
+**No migration is required. Ordinary edits can change the Markdown other tools read.** The preview is labeled `2.3.0`; a major release is recommended if these changes ship as written. See the [upgrade guide](docs/UPGRADE.md) and [metadata reference](docs/TASK-METADATA.md).
+
+### Potentially breaking changes
+
+- Recognized Tasks emoji now affect planning, display and reports even in untouched notes. Low priority sorts below tasks with no priority. Highest still accepts `critical`, but the menu, `@critical`, `@highest` and copied top priorities can now produce `highest` or `🔺`.
+- New inline completion dates default to `completion` instead of `completed` when no preference was saved. Cancellation writes `cancelled` or `❌`. Planner's editor status commands now manage dates too. Reopening clears the status date. [Check queries and scripts](docs/UPGRADE.md#queries-and-scripts).
+- Repeated shared fields can block board and status edits. The due-date picker warns before replacing or removing duplicate due dates. Other conflicts need manual review.
+
+### Added
+
+- Read Tasks emoji and Dataview-style fields together. Choose the fallback for new fields in **New task metadata**. Neither plugin is required. Tasks still owns recurrence execution. Desktop Obsidian minimum remains 1.13.4.
+- **Review task metadata** previews legacy renames or format conversion. Apply one note at a time. Each application saves a verified plain-text copy of the whole note, which may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires matching converted content at the original path. Downgrading does not undo edits.
+
 ## [2.2.2] - 2026-10-10
 
 ### Security

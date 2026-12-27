@@ -41,7 +41,11 @@ React imports are aliased to `preact/compat` by `esbuild.config.mjs`. Obsidian a
 
 `TaskItem` is deliberately close to Markdown rather than a database entity. It contains parsed status, text, tags, inline attributes, source file, source line information, and optional subtasks.
 
-Supported state is encoded by checkbox marks and mapped through `TaskStatus`. Attributes use Dataview-compatible inline fields, but Dataview is not a runtime dependency. Attribute names such as due and completed are configurable, so business logic must use settings rather than hard-code those names. Priority is currently a conventional attribute used by workload spreading.
+Checkbox marks map to `TaskStatus`. The [metadata reference](TASK-METADATA.md) describes the supported inline and emoji syntax. Neither Dataview nor Tasks is a runtime dependency. Planner does not import Tasks status definitions or execute recurrence rules.
+
+`LineParser` tracks accepted tokens in source order. Use the source line for mutations, not a reconstructed attribute map: the map cannot preserve duplicate occurrences, delimiters or positions. `task-format.ts` maps shared keys and symbols and treats `completed` as `completion` for matching. `formatFor` only chooses how to insert a new field. The `taskFormat` setting defaults to `dataview` and does not override existing shared syntax. Custom due, completion and selection keys still come from settings.
+
+Use `StatusOperations.statusDate` for configured checkbox transitions, including editor commands. Keep report lookup (`findTaskDate`) and undo capture in sync with it. Cancellation has its own key. A custom completion key does not automatically include standard aliases in report lookup. Duplicate shared fields block normal file mutations; the explicit due-date editor is a separate resolution path. See [conflict behavior](TASK-METADATA.md#conflicts).
 
 Subtasks are inferred from indentation. They are attached recursively to a parent and removed from the top-level parse result. The planning board promotes a dated subtask into its own card while keeping undated subtasks nested under the parent.
 
@@ -127,6 +131,16 @@ Suggested test ownership:
 - Obsidian lifecycle/API integration: disposable real-Obsidian E2E test.
 
 Run `npm run build` after changes that affect bundling or styles. Run `npm run test:e2e` when the change crosses the Obsidian boundary or alters a critical write flow.
+
+## Interoperability checks
+
+The [upgrade guide](UPGRADE.md) separates ordinary writes, conversion and downgrade. Maintain these as separate contracts:
+
+- **Ordinary edits:** compare exact Markdown, not just parsed values. Exercise untouched legacy settings, absent keys, mixed syntax, `@` expansion, each status transition, custom fields, block IDs, duplicates and stale source lines. Start with [interop tests](../__tests__/core/tasks-interop.test.ts) and [metadata compatibility](../__tests__/core/task-metadata-compatibility.test.ts).
+- **Conversion:** [previewNote](../src/core/services/task-migration.ts) works from raw note text, not the filtered board. It projects shared tokens right to left and checks the resulting token sequence and remaining task text. It preserves line separators. The [modal](../src/ui/task-migration-modal.ts) verifies the serialized `{ path, mode, before }` backup by reading it back. Apply and restore check current file identity, path, exclusions and full expected text inside `vault.process`. Restore recomputes the converted text from the stored original and mode. A parser change can therefore make an old backup ineligible for automatic restore. Keep old fixtures and document manual recovery. See [service tests](../__tests__/core/task-migration.test.ts) and [modal tests](../__tests__/ui/task-migration-modal.test.ts).
+- **Host behavior:** run `npm run test:e2e` on the supported floor and current desktop host. The preview was exercised on Obsidian 1.13.4 and 1.16.2, with Planner alone, with each optional plugin separately and with both. [Staged upgrade](../test/e2e/task-migration.e2e.mjs) uses digest-checked 2.2.2 release files in the single-sibling cases, saves settings, swaps plugin files and checks preview, conversion, conflict handling and restoration of a CRLF note. [Coexistence](../test/e2e/completion-coexistence.e2e.mjs) characterizes field order with Tasks 8.8.0 and Dataview release 0.5.70 (its manifest says 0.5.68). See [contributor instructions](../CONTRIBUTING.md#testing).
+
+These checks do not certify every query, every plugin configuration, mobile, installation through the community catalog or downgrading. Before release, compare output against the published version, review the release number and [changelog](../CHANGELOG.md), and rerun the checks against the final integration base. A legacy read test alone cannot establish backward-compatible writes.
 
 ## Common change recipes
 
