@@ -38,9 +38,9 @@ export class TaskMigrationModal extends Modal {
     this.session = new MigrationSession(app, settings, dir, save);
   }
   onOpen(): void {
-    this.setTitle("Review task metadata");
+    this.setTitle("Compatibility center");
     this.contentEl.classList.add("task-planner-migration", "tp-setup");
-    void this.load("legacy", "choose");
+    void this.load("dataview", "choose");
   }
   onClose(): void {
     this.generation++;
@@ -57,7 +57,7 @@ export class TaskMigrationModal extends Modal {
     root.replaceChildren();
     root.scrollTop = 0;
     const steps = el(root, "ol", "tp-steps");
-    ["Format", "Review", "Confirm", "Verify"].forEach((label, i) => {
+    ["Setup", "Review", "Confirm", "Verify"].forEach((label, i) => {
       const item = el(steps, "li", i < step ? "tp-past" : "");
       if (i === step) item.setAttribute("aria-current", "step");
       el(item, "span", "", i < step ? "✓" : String(i + 1));
@@ -94,8 +94,6 @@ export class TaskMigrationModal extends Modal {
       if (id !== this.generation) return;
       this.scan = scan;
       if (stage === "choose") {
-        scan.rows = []; // Only counts are needed until a format is chosen.
-        this.goal = scan.emoji === scan.inline ? this.settings.taskFormat : scan.emoji > scan.inline ? "emoji" : "dataview";
         this.choose();
       } else if (stage === "verify") this.finish(message);
       else this.review();
@@ -106,36 +104,88 @@ export class TaskMigrationModal extends Modal {
       button(this.footer, "Retry scan", () => void this.load(goal, stage, message), "mod-cta");
     }
   }
+  private pairing: "" | "dataview" | "emoji" | "solo" = "";
+  private mismatch(goal: Goal) {
+    return (this.pairing === "emoji" || this.pairing === "dataview") && (goal === "emoji" || goal === "dataview") && goal !== this.pairing;
+  }
   private choose() {
     const s = this.scan;
-    this.screen(0, "How should your tasks look?", `${count(s.tasks, "task")} in ${count(s.checked, "note")} checked · ${s.excluded} excluded. No edits yet.`);
+    const { skipped } = totals(s);
+    const conflicts = s.rows.reduce((n, row) => n + (row.plan.conflicts?.length ?? 0), 0);
+    s.rows = []; // Never reuse the inventory as an approved preview.
+    this.screen(0, "One task, two views", "Plan your week here. Let Tasks handle queries and repeating tasks. Match date formats so completed work shows up in reports.");
+    const report = el(this.body, "section", "tp-report");
+    el(report, "strong", "", `${count(s.tasks, "task")} · ${count(s.checked, "note")} checked`);
+    el(report, "span", "tp-hint", `${s.excluded} excluded · Read only`);
+    const flags = [
+      s.oldDates && count(s.oldDates, "older date field"),
+      s.oldPriorities && count(s.oldPriorities, "older priority value"),
+      conflicts && count(conflicts, "conflict"),
+      skipped > conflicts && `${skipped - conflicts} skipped`,
+      s.warnings.length && count(s.warnings.length, "manual check"),
+    ].filter(Boolean);
+    el(report, "div", "tp-findings", flags.join(" · ") || (!s.tasks ? "No supported tasks found. You can still set defaults." : s.inline && s.emoji ? "Mixed formats. Planner reads both, but Tasks uses one at a time." : "No older names found. Check the format below."));
+    const context = el(this.body, "label", "tp-pairing");
+    el(context, "strong", "", "Settings → Tasks → Task format");
+    const select = el(context, "select", "dropdown");
+    select.setAttribute("aria-label", "Current task format");
+    for (const [value, text] of [
+      ["", "Select to continue…"],
+      ["dataview", "Dataview fields"],
+      ["emoji", "Tasks emoji"],
+      ["solo", "I don’t use Tasks"],
+    ])
+      el(select, "option", "", text).value = value;
+    select.value = this.pairing;
     const group = el(this.body, "fieldset", "tp-choices");
-    group.setAttribute("aria-label", "Conversion");
-    const lead = this.goal;
+    el(group, "legend", "tp-hint", "Format to preview");
+    const explanation = el(this.body, "p", "tp-hint tp-advice");
+    explanation.setAttribute("aria-live", "polite");
+    button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
+    const preview = button(this.footer, "Preview changes", () => void this.load(this.goal, "review"), "mod-cta");
+    const update = () => {
+      preview.disabled = !this.pairing;
+      const mismatch = this.mismatch(this.goal);
+      explanation.classList.toggle("tp-warn", mismatch);
+      explanation.textContent = mismatch
+        ? `Tasks still uses ${formats[this.pairing as "emoji" | "dataview"]}. Switch its format separately or new dates may not appear in queries.`
+        : this.goal === "legacy"
+          ? "Only normalize older names. Tasks may still miss fields in the other format."
+          : this.goal === "emoji"
+            ? "Keep your emoji, or choose Dataview fields in both plugins for plain text."
+            : this.pairing === "solo"
+              ? "Planner works on its own. No other plugin is required."
+              : "We recommend Dataview fields for plain text. No extra plugin needed.";
+      for (const radio of Array.from(group.querySelectorAll("input"))) radio.checked = radio.value === this.goal;
+    };
     for (const [key, hint, example] of [
       ["dataview", count(s.inline, "inline field"), "[due:: 2027-01-15] [priority:: high]"],
       ["emoji", count(s.emoji, "emoji field"), "📅 2027-01-15 ⏫"],
-      ["legacy", "Rename old fields only", "completed → completion · critical → highest"],
+      ["legacy", "Rename old fields", "completed → completion · critical → highest"],
     ] as const) {
       const option = el(group, "label", "tp-choice");
       const radio = el(option, "input");
       radio.type = "radio";
       radio.name = "tp-format";
       radio.value = key;
-      radio.checked = this.goal === key;
       radio.onchange = () => {
         this.goal = key;
+        update();
       };
       const copy = el(option, "div");
       const label = el(copy, "div", "tp-choice-title");
       el(label, "strong", "", formats[key]);
-      if (key === lead) el(label, "small", "tp-tag", s.emoji === s.inline ? "Current default" : "Most used");
+      if (key === "dataview") el(label, "small", "tp-tag", "Plain text");
       el(label, "span", "tp-count", hint);
       el(copy, "code", "", example);
     }
-    el(this.body, "p", "tp-hint", "Using Tasks? Match Settings → Tasks → Task format. The suggestion comes from your notes, not other plugins.");
-    button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
-    button(this.footer, "Preview changes", () => void this.load(this.goal, "review"), "mod-cta");
+    select.onchange = () => {
+      const value = select.value;
+      this.pairing = value === "emoji" || value === "dataview" || value === "solo" ? value : "";
+      this.goal = this.pairing === "emoji" ? "emoji" : this.pairing === "solo" ? this.settings.taskFormat : "dataview";
+      update();
+    };
+    update();
   }
   private tally() {
     const s = this.scan;
@@ -171,7 +221,8 @@ export class TaskMigrationModal extends Modal {
             : "No edits needed for the supported fields."
     );
     this.summary();
-    button(this.footer, "Back", () => void this.load("legacy", "choose"));
+    if (this.mismatch(s.goal)) el(this.body, "p", "tp-warn", `You chose ${formats[s.goal]}. Set the same format in Tasks to keep queries working.`);
+    button(this.footer, "Back", () => void this.load("dataview", "choose"));
     if (s.rows.length) button(this.footer, "Rescan", () => void this.load(s.goal, "review"), "tp-plain");
     const action = button(this.footer, "Continue", () => this.confirm(), "mod-cta");
     const sync = () => {
@@ -324,7 +375,15 @@ export class TaskMigrationModal extends Modal {
     icon(backup, "shield-check");
     el(backup, "span", "", this.chosenNotes.size ? "Full notes are saved in plain text in migration-backups and may sync. Keep your own copy. If a write fails, previous changes remain." : "Only Planner defaults will change. The previous values are saved in migration-backups.");
     button(this.footer, "Back", () => this.review());
-    button(this.footer, restoring ? "Back up and restore" : "Back up and apply", () => void this.commit(), "mod-cta");
+    const submit = button(this.footer, restoring ? "Back up and restore" : "Back up and apply", () => void this.commit(), "mod-cta");
+    if (this.mismatch(s.goal)) {
+      submit.disabled = true;
+      const warn = el(this.body, "div", "tp-warn tp-mismatch");
+      el(warn, "p", "", "Planner won’t change Tasks settings. Until both use the same format, dates may be missing from queries.");
+      check(warn, `I’ll set Tasks to ${formats[s.goal]} separately`, false, (ok) => {
+        submit.disabled = !ok;
+      });
+    }
   }
   private async commit() {
     if (this.busy) return;
@@ -358,15 +417,16 @@ export class TaskMigrationModal extends Modal {
   private finish(message: string) {
     const s = this.scan;
     const restore = s.goal === "restore";
-    const pending = s.rows.length || s.to || s.warnings.length;
+    const pending = this.mismatch(s.goal) || s.rows.length || s.to || s.warnings.length;
     this.screen(3, restore ? "Restore verified" : pending ? "Some checks remain" : !s.tasks ? "No supported tasks found" : s.goal === "legacy" ? "Legacy names checked" : "Supported fields match", message);
     this.summary();
     if (!restore) {
+      if (this.mismatch(s.goal)) el(this.body, "p", "tp-warn", `In Settings → Tasks → Task format, choose ${formats[s.goal]}. Then check a real Tasks query.`);
       if (s.to) el(this.body, "p", "tp-warn", `New tasks still use ${describe(s.from)}.`);
       el(this.body, "p", "tp-hint", "Only supported fields in included notes were checked. In Tasks, check the format and global filter. Test your queries separately.");
       button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
     }
-    if (s.rows.length || s.to || restore) button(this.footer, restore ? "Check formats" : "Review remaining", () => (restore ? void this.load("legacy", "choose") : this.review()));
+    if (s.rows.length || s.to || restore) button(this.footer, restore ? "Check formats" : "Review remaining", () => (restore ? void this.load("dataview", "choose") : this.review()));
     button(this.footer, "Done", () => this.close(), "mod-cta");
   }
 }

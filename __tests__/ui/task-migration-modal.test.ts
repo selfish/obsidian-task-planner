@@ -52,6 +52,9 @@ function setup(notes: Record<string, string> = { "Tasks.md": original }, overrid
     await flush();
     if (mode === "restore") await press("Restore a backup");
     else {
+      const setup = get(".tp-pairing select");
+      setup.value = "solo";
+      setup.dispatchEvent(new Event("change"));
       click(`input[value=${mode}]`);
       await press("Preview changes");
     }
@@ -74,10 +77,10 @@ function start(...args: Parameters<typeof setup>) {
   s.modal.onOpen();
   return s;
 }
-it("suggests the dominant syntax, explicitly confirms a subset, verifies, resumes and restores", async () => {
+it("does not assume the dominant syntax is the Tasks setting, explicitly confirms a subset, verifies, resumes and restores", async () => {
   const s = start({ "Tasks.md": original, "Later.md": "- [ ] Book 📅 2026-12-22 ⏫" });
   await flush();
-  expect(s.get("input[value=emoji]").checked).toBe(true);
+  expect(s.get(".mod-cta").disabled).toBe(true);
   expect(s.root.textContent).toContain("1 excluded");
   await s.preview("emoji");
   expect(s.get(".mod-cta").disabled).toBe(true);
@@ -104,7 +107,7 @@ it("suggests the dominant syntax, explicitly confirms a subset, verifies, resume
   expect(s.notes["Tasks.md"]).toBe(original);
   expect(s.root.textContent).toContain("Restore verified");
   await s.press("Check formats");
-  expect(s.root.textContent).toContain("How should");
+  expect(s.root.textContent).toContain("One task, two views");
   s.modal.onClose();
   expect(s.root.childElementCount).toBe(0);
 });
@@ -329,4 +332,47 @@ it("retains recoverable notes on failure saving defaults and never echoes raw er
   await s.apply(true);
   expect(s.notes["Tasks.md"]).toBe(original);
   expect(s.settings.taskFormat).toBe("dataview");
+});
+it.each(["dataview", "emoji", "solo"])("matches the declared setup %s without changing any settings", async (mode) => {
+  const s = start({ "Inbox.md": "- [x] Go [completed:: 2027-01-01] [priority:: critical]\n- [ ] Map 📅 2027-03-08" });
+  await flush();
+  expect(s.root.textContent).toContain("1 older date field");
+  expect(s.root.textContent).toContain("1 older priority value");
+  const setup = s.get(".tp-pairing select");
+  expect(setup.value).toBe("");
+  setup.value = mode;
+  setup.dispatchEvent(new Event("change"));
+  expect(s.get(".tp-choices input:checked").value).toBe(mode === "emoji" ? "emoji" : "dataview");
+  expect(s.get(".mod-cta").disabled).toBe(false);
+  expect(s.save).not.toHaveBeenCalled();
+  expect(s.vault.process).not.toHaveBeenCalled();
+});
+it("requires fresh acknowledgement when deliberately switching away from Tasks emoji", async () => {
+  const s = start();
+  await flush();
+  const select = s.get(".tp-pairing select");
+  select.value = "emoji";
+  select.dispatchEvent(new Event("change"));
+  s.click("input[value=dataview]");
+  expect(s.root.textContent).toContain("Tasks still uses Tasks emoji");
+  await s.press("Preview changes");
+  s.include();
+  await s.press("Review 1 note");
+  expect(s.get(".mod-cta").disabled).toBe(true);
+  s.click(".tp-mismatch input");
+  await s.press("Back");
+  await s.press("Review 1 note");
+  expect(s.get(".mod-cta").disabled).toBe(true);
+  s.click(".tp-mismatch input");
+  await s.press("Back up and apply");
+  expect(s.root.textContent).toContain("Some checks remain");
+  expect(s.root.textContent).toContain("choose Dataview fields");
+});
+it("doesn’t propose a rewrite for matching text dates", async () => {
+  const s = start({ "One.md": "- [x] Trip [completion:: 2027-01-01]" });
+  await s.preview("dataview");
+  expect(s.root.textContent).toContain("No edits needed");
+  expect(s.root.querySelector(".tp-note")).toBeNull();
+  await s.press("Close");
+  expect(s.vault.process).not.toHaveBeenCalled();
 });

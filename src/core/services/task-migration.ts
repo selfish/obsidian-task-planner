@@ -18,6 +18,8 @@ export interface Inventory {
   tasks: number;
   inline: number;
   emoji: number;
+  oldDates?: number;
+  oldPriorities?: number;
 }
 
 // Old backups reconstruct their exact after-image with the original projection.
@@ -54,7 +56,12 @@ function project(text: string, mode: MigrationMode, audit?: { settings: TaskPlan
   const all = parser.acceptedAttributes(text);
   if (audit) {
     audit.stats.tasks++;
-    for (const { key, match } of all) if (isShared(key) && !match[0].startsWith("@")) audit.stats[isEmoji(match[0]) ? "emoji" : "inline"]++;
+    for (const { key, match, value } of all) {
+      if (!isShared(key) || match[0].startsWith("@")) continue;
+      audit.stats[isEmoji(match[0]) ? "emoji" : "inline"]++;
+      if (key.toLowerCase() === "completed") audit.stats.oldDates = (audit.stats.oldDates ?? 0) + 1;
+      if (key.toLowerCase() === "priority" && value === "critical") audit.stats.oldPriorities = (audit.stats.oldPriorities ?? 0) + 1;
+    }
   }
   const duplicates = parser.duplicates(text);
   if (duplicates.length) return { reason: `Duplicate ${duplicates.join(", ")}` };

@@ -1,6 +1,8 @@
 # Upgrading from Task Planner 2.2.2
 
-**Conversion is optional.** This preview reads both formats without Tasks or Dataview. Desktop Obsidian 1.13.4 or later is required. Open the planning board’s **⋯ → Review task metadata** or use the command palette. The initial scan is read-only.
+**Conversion is optional.** This preview reads both formats without Tasks or Dataview. Desktop Obsidian 1.13.4 or later is required. Open the planning board’s **⋯ → Compatibility center**, **Settings → Task Planner → Task attributes** or the **Open compatibility center** command. The initial scan is read-only.
+
+Update Planner or Tasks first. An older `completed` date can be visible in Planner but missing from a Tasks report. The update alone doesn’t fix that. Existing users with this saved field get a one-time invitation to check. Run the check again if you add Tasks later or switch formats.
 
 ## What changes
 
@@ -18,14 +20,14 @@ Tasks reads one format at a time. Match its format and global filter, and comple
 
 ## Optional migration
 
-1. **Format.** Save pending edits and keep an independent vault backup. Pick Dataview fields, Tasks emoji or **Keep both formats** (legacy names only). The suggestion reflects your notes, not Tasks settings.
+1. **Setup.** Save edits and keep an independent backup. Confirm the current **Settings → Tasks → Task format** or select **I don’t use Tasks**. Prefer **Dataview fields** for plain text without emoji. Planner suggests the format you report; if you switch, also change it in Tasks. **Keep both formats** only updates older names.
 2. **Review.** Compare before and after. Choose which duplicate value to keep, or leave the line alone. Check each note you want. **Also match new tasks** changes Planner’s fallback and, where applicable, `completed` to `completion`. Custom date keys require manual review. [Existing fields take precedence.](TASK-METADATA.md#how-planner-chooses-a-format)
 3. **Confirm.** Check the list, then **Back up and apply**. Planner verifies all selected backups before the first write. Each note is guarded separately. If interrupted, earlier changes can remain.
 4. **Verify.** Planner rereads changes and scans again. Review anything still flagged. Checks cover supported tasks in eligible Markdown notes, not excluded folders, ignored notes, fenced examples or every possible syntax. **Open source** leaves the wizard; rescan after editing.
 
 ## Restore a note
 
-Reopen **Review task metadata → Restore a backup**. Select matching notes or previous defaults, review and choose **Back up and restore**. Automatic restore requires the original path and exact converted text. It saves a safety copy first. Board undo is separate.
+Reopen **Compatibility center → Restore a backup**. Select matching notes or previous defaults, review and choose **Back up and restore**. Automatic restore requires the original path and exact converted text. It saves a safety copy first. Board undo is separate.
 
 Backups contain full notes in plain-text JSON under `<vault config>/plugins/task-planner/migration-backups/` and may sync. Keep them outside the plugin folder before uninstalling. For changed or moved notes, compare the decoded `before` text with the current note and merge manually. Never paste the JSON over a note.
 

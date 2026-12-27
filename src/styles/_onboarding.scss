@@ -137,7 +137,7 @@
   .tp-lane:not(:has(.tp-card))::after {
     content: "";
     flex: 1;
-    border: 1px dashed var(--background-modifier-border-hover);
+    border: 1px dashed var(--text-faint);
     border-radius: var(--radius-m);
   }
   .tp-card:active {
@@ -158,8 +158,14 @@
     margin: 14px 0 4px;
     text-wrap: balance;
   }
+  .tp-partner {
+    margin-block: 15px 8px;
+  }
+  .tp-partner p {
+    margin-top: 3px;
+  }
   .tp-review-link {
-    margin: 12px 0 6px;
+    margin: 2px 0 0;
     text-align: start;
     justify-content: flex-start;
   }

@@ -185,7 +185,15 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
       ]),
       this.horizonList(),
       group("Task attributes", [
-        this.dropdown("taskFormat", "New task metadata", "For tasks with no shared fields. Run Review task metadata from the command palette to check existing notes and restore backups.", { dataview: "Dataview", emoji: "Tasks emoji" }),
+        {
+          name: "Compatibility center",
+          desc: "Match Planner to Tasks, review older fields or restore a backup.",
+          aliases: ["migration", "Dataview", "emoji"],
+          render: (setting) => {
+            setting.controlEl.createEl("button", { text: "Check compatibility", cls: "tp-open-center", attr: { type: "button" } }).onclick = () => this.plugin.reviewMetadata();
+          },
+        },
+        this.dropdown("taskFormat", "New task metadata", "For tasks without shared fields. For plain text, select Dataview here and in Tasks. No Dataview plugin required.", { dataview: "Dataview", emoji: "Tasks emoji" }),
         this.text("dueDateAttribute", "Due date attribute", "Markdown field used for due dates, for example [due:: 2026-10-20]. Existing note text is not renamed.", attributeError),
         this.text("completedDateAttribute", "Completed date attribute", "Markdown field written when completing a task. Existing note text is not renamed.", attributeError),
         this.text("selectedAttribute", "Pinned attribute", "Markdown field used to pin a task. Existing note text is not renamed.", attributeError),

@@ -79,7 +79,10 @@ export class OnboardingModal extends Modal {
       };
     });
     paint();
-    button(root, "Already using Tasks or Dataview? Check my notes", () => this.complete("review"), "tp-plain tp-review-link");
+    const pairing = el(root, "div", "tp-partner");
+    el(pairing, "strong", "", "Pair with Tasks");
+    el(pairing, "p", "tp-hint", "Let Tasks handle recurrence and queries. For dates without emoji, choose Dataview fields in both plugins.");
+    button(pairing, "Check compatibility", () => this.complete("review"), "tp-plain tp-review-link");
     const opt = check(root, `Create four samples in ${exampleFile}`, false, (yes) => {
       start.textContent = yes ? "Create and open board" : "Open planning board";
     });

@@ -21,7 +21,7 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       const initial = await browser.executeObsidian(
         async ({ app, plugins }, file, original) => {
           const p = plugins.taskPlanner;
-          await p.saveData({ ...p.settings, extra: "keep" });
+          await p.saveData({ ...p.settings, hasSeenOnboarding: true, extra: "keep" });
           await app.vault.create(file, original);
           await app.plugins.unloadPlugin("task-planner");
           return [p.manifest.version, p.settings.completedDateAttribute];
@@ -50,7 +50,8 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       const version = JSON.parse(await fs.readFile(path.join(ROOT, "manifest.json"), "utf8")).version;
       assert.deepEqual(result, { version, extra: "keep", key: "completed", format: "dataview", siblings: [sibling] });
       assert.equal(await obsidianPage.read(file), original);
-      await browser.executeObsidianCommand("task-planner:review-task-metadata");
+      await browser.waitUntil(() => browser.execute(() => !!document.querySelector(".tp-upgrade button")), { timeout: 10000, timeoutMsg: "Missing one-time v3 check" });
+      await browser.execute(() => document.querySelector(".tp-upgrade button").click());
       const press = async (text) => {
         await browser.waitUntil(
           () =>
@@ -78,6 +79,34 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
         await press("Review 1 note");
       };
       await waitFor('input[value="emoji"]');
+      assert.equal(await browser.execute(() => document.querySelector(".task-planner-migration .mod-cta").disabled), true);
+      for (const width of [320, 390, 1260]) {
+        await browser.sendCommand("Emulation.setDeviceMetricsOverride", { width, height: 720, deviceScaleFactor: 1, mobile: false });
+        const fits = await browser.execute(async () => {
+          await document.fonts.ready;
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const control = document.querySelector(".tp-pairing select");
+          control.scrollIntoView({ block: "center" });
+          const r = control.getBoundingClientRect();
+          return (
+            control.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) &&
+            [".tp-body", ".tp-choices", ".tp-pairing", ".tp-footer"].every((sel) => {
+              const box = document.querySelector(sel);
+              return box.clientWidth > 0 && box.scrollWidth <= box.clientWidth + 1;
+            })
+          );
+        });
+        assert.ok(fits, `Setup clipped at ${width}`);
+      }
+      await browser.execute(
+        (mode) => {
+          const pick = document.querySelector(".tp-pairing select");
+          pick.value = mode;
+          pick.dispatchEvent(new Event("change"));
+        },
+        sibling === "dataview" ? "solo" : "dataview"
+      );
+      assert.equal(await browser.execute(() => document.querySelector(".tp-choices input:checked").value), "dataview");
       await browser.execute(() => document.querySelector(".task-planner-migration input[value=emoji]").click());
       await press("Preview changes");
       await expand();
@@ -110,6 +139,10 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       assert.equal(await obsidianPage.read(file), original);
       await press("Back");
       await press("Review 1 note");
+      if (sibling !== "dataview") {
+        assert.equal(await browser.execute(() => document.querySelector(".task-planner-migration .mod-cta").disabled), true);
+        await browser.execute(() => document.querySelector(".tp-mismatch input").click());
+      }
       await press("Back up and apply");
       const converted = original.replace("[completed:: 2026-10-01] [priority:: critical]", "✅ 2026-10-01 🔺");
       await browser.waitUntil(async () => (await obsidianPage.read(file)) === converted, { timeout: 8000, timeoutMsg: "Conversion did not match" });
@@ -125,6 +158,14 @@ for (const sibling of ["dataview", "obsidian-tasks-plugin"])
       if (sibling === "dataview") {
         await browser.executeObsidianCommand("task-planner:review-task-metadata");
         await waitFor('input[value="emoji"]');
+        await browser.execute(
+          (mode) => {
+            const pick = document.querySelector(".tp-pairing select");
+            pick.value = mode;
+            pick.dispatchEvent(new Event("change"));
+          },
+          sibling === "dataview" ? "solo" : "dataview"
+        );
         await browser.execute(() => document.querySelector(".task-planner-migration input[value=emoji]").click());
         await press("Preview changes");
         await expand();
@@ -202,7 +243,7 @@ describe("First run and board entry", function () {
     await waitFor(".menu .menu-item");
     assert.equal(
       await browser.execute(() => {
-        const item = [...document.querySelectorAll(".menu .menu-item")].find((e) => e.textContent.includes("Review task metadata"));
+        const item = [...document.querySelectorAll(".menu .menu-item")].find((e) => e.textContent.includes("Compatibility center"));
         item?.click();
         return Boolean(item);
       }),

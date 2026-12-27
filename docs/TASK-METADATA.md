@@ -76,7 +76,7 @@ In the command palette, search for **Task Planner** followed by the name below. 
 | Set task due date | `set-task-due-date` | Opens the date picker for a task, even with shortcuts disabled. |
 | Mark task as checked / unchecked | `toggle-task` | Changes the checkbox **and** status date. |
 | Mark task as ongoing / unchecked | `toggle-ongoing-task` | Changes the checkbox and clears a status date. |
-| Review task metadata (new) | `review-task-metadata` | Opens the [wizard](UPGRADE.md#optional-migration) from the command palette or the board’s **⋯** menu. Scanning never changes notes. |
+| Open compatibility center (new) | `review-task-metadata` | Opens the [wizard](UPGRADE.md#optional-migration) from the command palette or the board’s **⋯** menu. Scanning never changes notes. |
 
 ### What edits change
 

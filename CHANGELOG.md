@@ -4,9 +4,9 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 ## [Unreleased]
 
-### Task metadata preview — read before upgrading from 2.2.2
+### 3.0.0 preview — read before upgrading from 2.2.2
 
-**No migration is required. Ordinary edits can change the Markdown other tools read.** The preview is labeled `2.3.0`; a major release is recommended if these changes ship as written. See the [upgrade guide](docs/UPGRADE.md) and [metadata reference](docs/TASK-METADATA.md).
+**No migration is required. Ordinary edits can change the Markdown other tools read.** Update Planner and Tasks in either order. For plain text, choose Dataview in both plugins. See the [upgrade guide](docs/UPGRADE.md) and [metadata reference](docs/TASK-METADATA.md).
 
 ### Potentially breaking changes
 
@@ -18,7 +18,7 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 - Read Tasks emoji and Dataview-style fields together. Choose the fallback for new fields in **New task metadata**. Neither plugin is required. Tasks still owns recurrence execution. Desktop Obsidian minimum remains 1.13.4.
 - First run now has a working demo instead of slides. Sample tasks are opt-in and never appended to an existing note.
-- **Review task metadata** guides format selection, conflict resolution, approval and verification. Select each note and optionally update defaults. Verified plain-text backups may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires unchanged converted text at the original path. Earlier writes can remain after an interruption.
+- **Open compatibility center** asks which format Tasks uses rather than guessing from your notes. It shows older fields and conflicts, and requires separate acknowledgment before switching away from the format you reported. Select each note and optionally update defaults. Verified plain-text backups may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires unchanged converted text at the original path. Earlier writes can remain after an interruption.
 
 ## [2.2.2] - 2026-10-10
 

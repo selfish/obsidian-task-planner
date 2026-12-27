@@ -4,7 +4,7 @@
 
 Task Planner turns Markdown checkboxes across your notes into a drag-and-drop time-planning board for Today, backlog, overdue, and future horizons. Move a card and its source task updates in place.
 
-> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** This preview never converts notes on startup. Choose **Review task metadata** in the board’s **⋯** menu for a guided check. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
+> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** The v3 preview never converts notes on startup. Choose **Compatibility center** in the board’s **⋯** menu for a guided check. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
 
 [Install from Obsidian's plugin directory](https://obsidian.md/plugins?id=task-planner)
 
@@ -85,7 +85,7 @@ Choose **Settings → Task Planner → Task attributes → New task metadata** f
 
 Planner recognizes a subset of recurrence, dependency and completion-action syntax. It does not execute those rules. **Complete recurring tasks in Tasks** to generate their next occurrence. Tasks reads one format at a time and may miss dates before unknown fields. Planner does not reorder fields to work around that. Use **Set task due date** to explicitly resolve duplicate due dates; otherwise [review conflicts in the note](docs/TASK-METADATA.md#conflicts).
 
-**Want one format?** Run **Task Planner: Review task metadata**. Compare the exact changes, resolve duplicate dates or priorities, and choose notes and defaults separately. Backups are plain text and may sync. [How to restore](docs/UPGRADE.md#restore-a-note)
+**Recommended: pair Planner with [Tasks](https://obsidian.md/plugins?id=obsidian-tasks-plugin).** Plan here, then use Tasks for recurring work and queries. For plain text without emoji, choose **Dataview** in Tasks and **Dataview fields** in **Task Planner: Open compatibility center**. The Dataview plugin is optional. Compare the exact changes, resolve duplicate dates or priorities, and choose notes and defaults separately. Backups are plain text and may sync. [How to restore](docs/UPGRADE.md#restore-a-note)
 
 With the default inline format, the `due` attribute and no existing fields, shortcuts expand like this:
 
@@ -124,7 +124,7 @@ See [command IDs and hotkeys](docs/TASK-METADATA.md#commands-and-hotkeys). On a 
 - **Mark task as ongoing / unchecked** — toggle in-progress status and clear the status date
 - **Complete line attributes** — expand enabled date, priority, and custom shortcuts
 - **Set task due date** — choose, change, or remove the current task's due date
-- **Review task metadata** — [check formats, preview changes or restore backups](docs/UPGRADE.md#optional-migration)
+- **Open compatibility center** — [check formats, preview changes or restore backups](docs/UPGRADE.md#optional-migration)
 
 ## Configuration
 

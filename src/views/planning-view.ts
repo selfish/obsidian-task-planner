@@ -44,7 +44,7 @@ export class PlanningView extends ItemView {
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
     const review = this.deps.onReviewMetadata;
-    if (review && source === "more-options") menu.addItem((item) => item.setTitle("Review task metadata").setIcon("list-checks").onClick(review));
+    if (review && source === "more-options") menu.addItem((item) => item.setTitle("Compatibility center").setIcon("list-checks").onClick(review));
   }
 
   onOpen(): Promise<void> {
