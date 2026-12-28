@@ -16,6 +16,7 @@ function setup(overrides = {}) {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 it("teaches scheduling in a reversible sandbox on one screen", () => {
   const s = setup({ dueDateAttribute: "deadline" });
+  expect(s.root.textContent).not.toMatch(/check compatibility/i);
   const read = () => s.root.querySelector("code")!.textContent;
   expect(s.root.querySelector("input")!.checked).toBe(false);
   expect(read()).toContain(`[deadline:: ${taskDate(moment())}]`);
@@ -29,7 +30,6 @@ it("teaches scheduling in a reversible sandbox on one screen", () => {
 });
 it.each([
   [".onboarding-secondary-btn", "skip"],
-  [".tp-review-link", "review"],
   [".mod-cta", "board"],
 ])("direct path %s never creates files", (control, action) => {
   const s = setup();
@@ -50,7 +50,7 @@ it.each(["dataview", "emoji"])("writes samples once with the selected %s format 
   expect(s.vault.create).not.toHaveBeenCalled();
   s.click(".mod-cta");
   s.click(".mod-cta");
-  s.click(".tp-review-link");
+  s.click(".onboarding-secondary-btn");
   await flush();
   expect(s.vault.create).toHaveBeenCalledTimes(1);
   const [path, text] = s.vault.create.mock.calls[0];

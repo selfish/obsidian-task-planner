@@ -8,7 +8,7 @@ import { getTaskPriority } from "../core/services/task-spreader";
 import { TaskPlannerSettings } from "../settings/types";
 import { Consts } from "../types/constants";
 import { Logger } from "../types/logger";
-import { TaskItem, TaskStatus, getTaskId } from "../types/task";
+import { TaskItem, TaskStatus, getTaskId, editsPaused } from "../types/task";
 import { getFileDisplayName } from "../utils/file-utils";
 
 // Hook to get file display name with metadata cache updates
@@ -48,7 +48,7 @@ function GroupHeader({ file, app, onDragStart }: { file: TFile; app: App; onDrag
   };
 
   return (
-    <div className="header" draggable="true" onDragStart={onDragStart} onKeyDown={onKeyDown} tabIndex={0} role="group" aria-label={`File group: ${displayName}. Drag to move all tasks from this file.`}>
+    <div className="header" draggable="true" onDragStart={onDragStart} onKeyDown={onKeyDown} tabIndex={0} role="group" aria-label={`File group: ${displayName}. Drag to move editable tasks from this file.`}>
       {displayName}
     </div>
   );
@@ -133,11 +133,16 @@ export function TaskListComponent({ todos, deps, dontCrossCompleted }: TodoListC
   function onGroupDragStart(ev: React.DragEvent, fileTodos: TaskItem<TFile>[]): void {
     const sortedTodoIds = new Set(sortedTodos.map(getTaskId));
     const visibleIncompleteTodos = fileTodos.filter((todo) => {
+      if (editsPaused(todo)) return false;
       if (todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled) {
         return false;
       }
       return sortedTodoIds.has(getTaskId(todo));
     });
+    if (!visibleIncompleteTodos.length) {
+      ev.preventDefault();
+      return;
+    }
     const todoIds = visibleIncompleteTodos.map((todo) => getTaskId(todo)).join(Consts.TaskIdDelimiter);
     ev.dataTransfer.setData(Consts.TaskGroupDragType, todoIds);
   }

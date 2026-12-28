@@ -17,9 +17,15 @@ export interface TaskItem<TFile> {
   attributes?: Record<string, string | boolean>;
   tags?: string[];
   line?: number;
+  /** Derived from recognized fields, before collapsing duplicate keys. Never persisted. */
+  attention?: { duplicate: string } | "date" | "priority" | "mixed";
   sourceLine?: string;
   sourceLineCount?: number;
   subtasks?: TaskItem<TFile>[];
+}
+
+export function editsPaused(task: TaskItem<unknown>): boolean {
+  return typeof task.attention === "object";
 }
 
 export function getTaskId<T>(task: TaskItem<T>): string {

@@ -4,7 +4,7 @@
 
 Task Planner turns Markdown checkboxes across your notes into a drag-and-drop time-planning board for Today, backlog, overdue, and future horizons. Move a card and its source task updates in place.
 
-> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** The v3 preview never converts notes on startup. Choose **Compatibility center** in the board’s **⋯** menu for a guided check. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
+> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** The v3 preview never converts notes on startup. The board flags repeated fields automatically. Only affected tasks pause. **Resolve conflict** lets you choose what to keep; **⋯ → Compatibility center** also offers format changes and recovery. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
 
 [Install from Obsidian's plugin directory](https://obsidian.md/plugins?id=task-planner)
 

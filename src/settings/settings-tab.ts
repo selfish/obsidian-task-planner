@@ -190,7 +190,7 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
           desc: "Match Planner to Tasks, review older fields or restore a backup.",
           aliases: ["migration", "Dataview", "emoji"],
           render: (setting) => {
-            setting.controlEl.createEl("button", { text: "Check compatibility", cls: "tp-open-center", attr: { type: "button" } }).onclick = () => this.plugin.reviewMetadata();
+            setting.controlEl.createEl("button", { text: "Formats and backups", cls: "tp-open-center", attr: { type: "button" } }).onclick = () => this.plugin.reviewMetadata();
           },
         },
         this.dropdown("taskFormat", "New task metadata", "For tasks without shared fields. For plain text, select Dataview here and in Tasks. No Dataview plugin required.", { dataview: "Dataview", emoji: "Tasks emoji" }),

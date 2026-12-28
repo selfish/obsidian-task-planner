@@ -4,6 +4,7 @@ import { App, TFile, setIcon } from "obsidian";
 
 import * as React from "react";
 
+import { PlannerAttention } from "./planner-attention";
 import { PlanningSettings } from "./planning-settings";
 import { PlanningSettingsComponent } from "./planning-settings-component";
 import { PlanningSettingsStore } from "./planning-settings-store";
@@ -26,6 +27,8 @@ export interface PlanningComponentDeps {
   logger: Logger;
   taskIndex: TaskIndex<TFile>;
   undoManager?: UndoManager;
+  onReviewMetadata?: () => void;
+  onResolve?: (files: ReadonlySet<TFile>, automatic: boolean) => void;
 }
 
 export interface PlanningComponentProps {
@@ -1182,6 +1185,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
 
   return (
     <div className={boardClass} ref={boardRef} onKeyDown={handleUndoKeyDown}>
+      {deps.onReviewMetadata && deps.onResolve && <PlannerAttention initialLoadComplete={deps.taskIndex.initialLoadComplete} tasks={todos} ignoredFolders={settings.ignoredFolders} onResolve={deps.onResolve} onReview={deps.onReviewMetadata} />}
       <PlanningSettingsComponent
         planningSettings={displayedPlanningSettings}
         setPlanningSettings={setDisplayedPlanningSettings}

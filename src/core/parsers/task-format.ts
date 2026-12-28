@@ -53,3 +53,15 @@ export function appendField(text: string, field: string): string {
   const prefix = ref ? text.slice(0, ref.index) : text;
   return prefix + (prefix && !/\s$/.test(prefix) ? " " : "") + field + (ref?.[0] ?? "");
 }
+
+export function duplicateKeys(fields: TaskField[]): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { key, match } of fields) {
+    if (match[0].startsWith("@") || !isShared(key)) continue;
+    const name = semanticKey(key);
+    if (seen.has(name)) duplicates.add(name);
+    seen.add(name);
+  }
+  return [...duplicates];
+}

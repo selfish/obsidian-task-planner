@@ -2,7 +2,9 @@
 
 **Conversion is optional.** This preview reads both formats without Tasks or Dataview. Desktop Obsidian 1.13.4 or later is required. Open the planning board’s **⋯ → Compatibility center**, **Settings → Task Planner → Task attributes** or the **Open compatibility center** command. The initial scan is read-only.
 
-Update Planner or Tasks first. An older `completed` date can be visible in Planner but missing from a Tasks report. The update alone doesn’t fix that. Existing users with this saved field get a one-time invitation to check. Run the check again if you add Tasks later or switch formats.
+Update Planner or Tasks first. An older `completed` date can be visible in Planner but missing from a Tasks report. The update alone doesn’t fix that. Planner checks indexed tasks automatically. **Review fields** flags older dates, priorities or mixed formats without blocking edits. Using emoji alone isn’t a problem.
+
+**Edits paused?** A task has the same field twice. The first time you open the board with conflicts, Planner can take you straight to those notes. Closing the guide leaves **Resolve conflict** on the board. Other cards still work. Keep one value, include the note and confirm, or open the source and edit it yourself. This repair won’t convert formats or change defaults. The warning clears when Planner sees the fix.
 
 ## What changes
 

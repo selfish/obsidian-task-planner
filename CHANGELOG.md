@@ -18,6 +18,7 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 - Read Tasks emoji and Dataview-style fields together. Choose the fallback for new fields in **New task metadata**. Neither plugin is required. Tasks still owns recurrence execution. Desktop Obsidian minimum remains 1.13.4.
 - First run now has a working demo instead of slides. Sample tasks are opt-in and never appended to an existing note.
+- The board flags conflicting fields automatically. Closing the guide leaves **Resolve conflict** visible until the issue clears. Only the affected cards pause. Repair duplicates without converting other fields or changing preferences. Older names and mixed formats are advisory.
 - **Open compatibility center** asks which format Tasks uses rather than guessing from your notes. It shows older fields and conflicts, and requires separate acknowledgment before switching away from the format you reported. Select each note and optionally update defaults. Verified plain-text backups may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires unchanged converted text at the original path. Earlier writes can remain after an interruption.
 
 ## [2.2.2] - 2026-10-10

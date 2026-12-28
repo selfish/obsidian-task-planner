@@ -11,7 +11,7 @@ import { FileOperations } from "../core/operations/file-operations";
 import { FollowUpCreator } from "../core/services/follow-up-creator";
 import { showSuccessNotice, showErrorNotice } from "../lib/user-notice";
 import { Consts } from "../types/constants";
-import { TaskItem, TaskStatus, getTaskId } from "../types/task";
+import { TaskItem, TaskStatus, getTaskId, editsPaused } from "../types/task";
 import { getAllDateOptions } from "../utils/date-utils";
 import { getDueDateInfo } from "../utils/due-date-utils";
 import { getFileDisplayName, setFrontmatterProperty, removeFrontmatterProperty } from "../utils/file-utils";
@@ -176,11 +176,14 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
 
   function onClickContainer(ev: React.MouseEvent<HTMLDivElement, MouseEvent>): void {
     if (ev.defaultPrevented) return;
+    ev.stopPropagation();
     void openFileAsync(todo.file.file, todo.line || 0, ev.altKey || ev.ctrlKey || ev.metaKey);
   }
 
   function onAuxClickContainer(evt: React.MouseEvent): void {
     if (evt.defaultPrevented) return;
+    evt.stopPropagation();
+    if (paused) return;
 
     const menu = new Menu();
     (menu as Menu & { dom: HTMLElement }).dom.addClass("task-planner-menu");
@@ -404,35 +407,54 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
   function onDragStart(ev: React.DragEvent): void {
     // Stop propagation to prevent parent cards from overwriting drag data
     ev.stopPropagation();
+    if (paused) {
+      ev.preventDefault();
+      return;
+    }
     const id = getTaskId(todo);
     ev.dataTransfer.setData(Consts.TaskItemDragType, id);
   }
 
   const isSelected = !!todo.attributes?.[settings.selectedAttribute];
-  const priority = getPriority(todo.attributes);
+  const duplicate = typeof todo.attention === "object" ? todo.attention.duplicate : undefined;
+  const priority = duplicate === "priority" ? undefined : getPriority(todo.attributes);
   const isCompleted = todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled;
   const isTaskIgnored = todo.attributes?.["ignore"] === true || todo.attributes?.["ignore"] === "true";
   const isFileIgnored = todo.file.shouldIgnore?.() === true;
-  const cardClasses = ["card", isCompleted && "completed"].filter(Boolean).join(" ");
+  const paused = editsPaused(todo);
+  const cardClasses = ["card", paused && "tp-paused", isCompleted && "completed"].filter(Boolean).join(" ");
   const textClasses = ["text", !dontCrossCompleted && isCompleted && "completed"].filter(Boolean).join(" ");
 
   // Show due date badge in the in-progress column
-  const showDueDateBadge = columnType === "today-in-progress";
+  const showDueDateBadge = columnType === "today-in-progress" && duplicate !== "due";
   const dueDate = showDueDateBadge ? findTaskDate(todo, settings.dueDateAttribute) : null;
 
   function onKeyDown(ev: React.KeyboardEvent<HTMLDivElement>): void {
+    if (ev.target !== ev.currentTarget || ev.defaultPrevented) return;
     if (ev.key === "Enter" || ev.key === " ") {
+      ev.stopPropagation();
       ev.preventDefault();
       void openFileAsync(todo.file.file, todo.line || 0, ev.altKey || ev.ctrlKey || ev.metaKey);
     }
   }
 
   return (
-    <div className={cardClasses} draggable="true" onDragStart={onDragStart} onClick={onClickContainer} onAuxClick={onAuxClickContainer} onKeyDown={onKeyDown} tabIndex={0} role="button" aria-label={`Task: ${todo.text}`}>
+    <div className={cardClasses} draggable={!paused} onDragStart={onDragStart} onClick={onClickContainer} onAuxClick={onAuxClickContainer} onKeyDown={onKeyDown} tabIndex={0} role="button" aria-label={paused ? `Edits paused. Open note: ${todo.text}` : `Task: ${todo.text}`}>
       <div className="content">
-        <TodoStatusComponent todo={todo} deps={{ logger: deps.logger, app: app }} settings={settings} />
+        {paused ? (
+          <span
+            className="tp-lock"
+            aria-hidden="true"
+            ref={(node) => {
+              if (node) setIcon(node, "lock-keyhole");
+            }}
+          />
+        ) : (
+          <TodoStatusComponent todo={todo} deps={{ logger: deps.logger, app: app }} settings={settings} />
+        )}
         <div className="body">
           <MarkdownText text={todo.text} app={app} sourcePath={todo.file.file.path} className={textClasses} />
+          {paused && <div className="tp-repair">{duplicate === "due" ? "Due date conflict" : duplicate === "priority" ? "Priority conflict" : "Repeated field"} · Open note</div>}
           {!hideFileRef && <div className="file-ref">{fileDisplayName}</div>}
           {(priority || isSelected || isFileIgnored || isTaskIgnored || dueDate) && (
             <div className="meta">

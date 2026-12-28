@@ -8,7 +8,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeAll(() => {
   Object.defineProperty(crypto, "randomUUID", { value: randomUUID, configurable: true });
 });
-function setup(notes: Record<string, string> = { "Tasks.md": original }, overrides = {}) {
+function setup(notes: Record<string, string> = { "Tasks.md": original }, overrides = {}, resolve = false) {
   const settings = { ...DEFAULT_SETTINGS, ignoredFolders: ["Private"], ...overrides };
   const files = [...Object.keys(notes), "Private/X.md"].map((path) => Object.assign(new TFile(), { path, extension: "md" }));
   const backups = new Map<string, string>();
@@ -35,7 +35,7 @@ function setup(notes: Record<string, string> = { "Tasks.md": original }, overrid
   const save = jest.fn(async (_from, to) => {
     Object.assign(settings, to);
   });
-  const modal = new TaskMigrationModal(app, settings, "plugins/planner", save);
+  const modal = new TaskMigrationModal(app, settings, "plugins/planner", save, resolve ? new Set([files[0]]) : undefined);
   modal.close = jest.fn(() => modal.onClose());
   const root = modal.contentEl;
   document.body.replaceChildren(root);
@@ -107,7 +107,7 @@ it("does not assume the dominant syntax is the Tasks setting, explicitly confirm
   expect(s.notes["Tasks.md"]).toBe(original);
   expect(s.root.textContent).toContain("Restore verified");
   await s.press("Check formats");
-  expect(s.root.textContent).toContain("One task, two views");
+  expect(s.root.textContent).toContain("Some fields may be missing from Tasks");
   s.modal.onClose();
   expect(s.root.childElementCount).toBe(0);
 });
@@ -375,4 +375,68 @@ it("doesn’t propose a rewrite for matching text dates", async () => {
   expect(s.root.querySelector(".tp-note")).toBeNull();
   await s.press("Close");
   expect(s.vault.process).not.toHaveBeenCalled();
+});
+it("goes straight to the affected note and repairs only the chosen duplicate, including on restore", async () => {
+  const initial = original + conflict + " [priority:: critical] ^ref\r\n";
+  const s = start({ "Trip.md": initial, "Other.md": conflict }, { completedDateAttribute: "completed" }, true);
+  await flush();
+  expect(s.vault.read).toHaveBeenCalledTimes(1);
+  expect(s.get(".tp-pairing")).toBeNull();
+  expect(s.get(".tp-defaults")).toBeNull();
+  expect(s.root.textContent).not.toContain("Keep [owner");
+  s.expand();
+  expect(s.get("select")).toBeNull();
+  expect(Array.from(s.root.querySelectorAll<HTMLButtonElement>(".tp-keep"), (b) => b.value)).toEqual(["2026-12-22", "2026-12-23"]);
+  expect(s.get('.tp-keep[aria-pressed="true"]')).toBeNull();
+  expect(s.get(".tp-resolution").textContent).toContain("Tasks emoji");
+  expect(s.get(".tp-resolution").textContent).toContain("Dataview");
+  expect(s.vault.process).not.toHaveBeenCalled();
+  s.click('.tp-keep[value="2026-12-23"]');
+  await flush();
+  s.include();
+  await s.apply();
+  expect(s.notes["Trip.md"]).toBe(initial.replace(" [due:: 2026-12-22]", ""));
+  expect(s.notes["Other.md"]).toBe(conflict);
+  expect(s.save).not.toHaveBeenCalled();
+  expect(s.root.textContent).toContain("No conflicts left");
+  await s.press("Restore a backup");
+  s.include();
+  await s.apply(true);
+  expect(s.notes["Trip.md"]).toBe(initial);
+});
+it("offers a source action, never a guessed fix for unsupported duplicate combinations", async () => {
+  const s = start({ "Trip.md": conflict + " [priority:: high] 🔽" }, {}, true);
+  await flush();
+  s.expand();
+  expect(s.get("select")).toBeNull();
+  expect(s.get(".tp-note input")).toBeNull();
+  await s.press("Open source");
+  expect(s.openFile).toHaveBeenCalled();
+  expect(s.vault.process).not.toHaveBeenCalled();
+});
+it("lets users change or withdraw a priority choice and invalidates the note approval", async () => {
+  const s = start({ "Trip.md": "- [ ] Plan 🔽 [priority:: high]" }, {}, true);
+  await flush();
+  s.expand();
+  expect(s.get('.tp-keep[value="low"]')).not.toBeNull();
+  s.click('.tp-keep[value="low"]');
+  s.include();
+  expect(s.get(".mod-cta").disabled).toBe(false);
+  s.click('.tp-keep[value="high"]');
+  expect(s.get(".tp-note input").checked).toBe(false);
+  expect(s.get('.tp-keep[aria-pressed="true"]').value).toBe("high");
+  expect(document.activeElement).toBe(s.get('.tp-keep[value="high"]'));
+  s.click('.tp-keep[value="high"]');
+  expect(s.get(".tp-note input")).toBeNull();
+  expect(s.get(".mod-cta").hidden).toBe(true);
+  expect(s.vault.process).not.toHaveBeenCalled();
+});
+it("reports a replaced file as excluded instead of passing an empty repair scan", async () => {
+  const s = setup({ "Trip.md": conflict }, {}, true);
+  s.files.shift();
+  s.modal.onOpen();
+  await flush();
+  expect(s.root.textContent).toContain("1 excluded");
+  expect(s.root.textContent).not.toContain("No conflicts found");
+  expect(s.vault.read).not.toHaveBeenCalled();
 });

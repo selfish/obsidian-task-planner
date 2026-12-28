@@ -13,6 +13,7 @@ export interface PlanningViewDeps {
   taskIndex: TaskIndex<TFile>;
   onQuickAdd?: () => void;
   onReviewMetadata?: () => void;
+  onResolve?: (files: ReadonlySet<TFile>, automatic: boolean) => void;
 }
 
 export class PlanningView extends ItemView {

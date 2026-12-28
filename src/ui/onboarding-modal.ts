@@ -6,7 +6,7 @@ import { moment, taskDate } from "../utils/moment";
 
 import type { TaskPlannerSettings } from "../settings/types";
 
-export type StartAction = "board" | "review" | "skip";
+export type StartAction = "board" | "skip";
 const exampleFile = "Task Planner Examples.md";
 export class OnboardingModal extends Modal {
   private busy = false;
@@ -82,7 +82,6 @@ export class OnboardingModal extends Modal {
     const pairing = el(root, "div", "tp-partner");
     el(pairing, "strong", "", "Pair with Tasks");
     el(pairing, "p", "tp-hint", "Let Tasks handle recurrence and queries. For dates without emoji, choose Dataview fields in both plugins.");
-    button(pairing, "Check compatibility", () => this.complete("review"), "tp-plain tp-review-link");
     const opt = check(root, `Create four samples in ${exampleFile}`, false, (yes) => {
       start.textContent = yes ? "Create and open board" : "Open planning board";
     });

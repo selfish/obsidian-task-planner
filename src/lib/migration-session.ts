@@ -1,6 +1,7 @@
 import { App, TFile, MarkdownView } from "obsidian";
 
 import { ObsidianFile } from "./file-adapter";
+import { ignoredText } from "../core/parsers/compatibility";
 import { isShared, type TaskFormat } from "../core/parsers/task-format";
 import { previewNote, restoreNote, writePreparedNote, type NotePreview, type MigrationMode, type Inventory } from "../core/services/task-migration";
 import { DEFAULT_SETTINGS, type TaskPlannerSettings } from "../settings/types";
@@ -46,17 +47,12 @@ export interface Scan extends Inventory {
 function scope(s: TaskPlannerSettings) {
   return JSON.stringify([s.version, s.ignoredFolders, keys(s), s.taskFormat, s.atShortcutSettings, s.quickAdd.taskPattern]);
 }
-function ignoredText(text: string): boolean {
-  // The metadata cache can lag an external edit. Do not back up a newly excluded file.
-  if (!/^\uFEFF?---[ \t]*[\r\n]/.test(text)) return false;
-  const header = text.replace(/^\uFEFF/, "").split(/^(?:\.{3}|---)[ \t]*$/m);
-  return /^\s*['"]?task-planner-ignore['"]?\s*:(?![ \t]*false\b)/im.test(header[1] ?? text);
-}
 function stats(): Inventory {
   return { tasks: 0, inline: 0, emoji: 0 };
 }
 function analyzeSettings(result: Scan, s: TaskPlannerSettings) {
   const { goal, warnings } = result;
+  if (goal === "resolve") return;
   if (!standard(s)) warnings.push(`Custom completion key “${s.completedDateAttribute}”. Check reports before switching to completion.`);
   if (s.dueDateAttribute !== "due") warnings.push(`Custom due key “${s.dueDateAttribute}”. Map dates manually before switching to due.`);
   if (isShared(s.selectedAttribute)) warnings.push(`Pinned tasks use the shared key “${s.selectedAttribute}”. Choose a separate key.`);
@@ -79,7 +75,8 @@ export class MigrationSession {
     private app: App,
     private settings: TaskPlannerSettings,
     dir: string,
-    private save: SaveDefaults
+    private save: SaveDefaults,
+    private readonly affected?: ReadonlySet<TFile>
   ) {
     this.folder = `${dir}/migration-backups`;
   }
@@ -146,7 +143,7 @@ export class MigrationSession {
           (data?.choices !== undefined && (!data.keys || !data.choices || typeof data.choices !== "object" || Array.isArray(data.choices) || Object.entries(data.choices).some(([key, val]) => !/^\d+$/.test(key) || typeof val !== "string"))) ||
           typeof data?.path !== "string" ||
           typeof data.before !== "string" ||
-          !["emoji", "legacy", "dataview"].includes(data.mode) ||
+          !["emoji", "legacy", "dataview", "resolve"].includes(data.mode) ||
           (data.keys !== undefined && (!data.keys || Object.keys(keys(DEFAULT_SETTINGS)).some((k) => typeof data.keys?.[k] !== "string")))
         ) {
           result.unreadable++;
@@ -167,12 +164,12 @@ export class MigrationSession {
       }
     } else {
       analyzeSettings(result, this.settings);
-      const files = vault.getMarkdownFiles();
+      const files = goal === "resolve" && this.affected ? [...this.affected] : vault.getMarkdownFiles();
 
       for (const [i, file] of files.entries()) {
         this.guard(id, result);
         if (i % 25 === 0) progress(i, files.length);
-        if (this.ignored(file)) {
+        if ((goal === "resolve" && (file.extension !== "md" || vault.getAbstractFileByPath(file.path) !== file)) || this.ignored(file)) {
           result.excluded++;
           continue;
         }
@@ -183,7 +180,7 @@ export class MigrationSession {
           result.excluded++;
           continue;
         }
-        if (/^\s*(?:`{3,}|~{3,})(?:dataview(?:js)?|tasks)\b/im.test(text)) result.queries.push(path);
+        if (goal !== "resolve" && /^\s*(?:`{3,}|~{3,})(?:dataview(?:js)?|tasks)\b/im.test(text)) result.queries.push(path);
         const plan = previewNote(text, goal, { settings: this.settings, stats: result });
         result.checked++;
         if (plan.changes.length || plan.skipped.length) result.rows.push({ file, path, plan });

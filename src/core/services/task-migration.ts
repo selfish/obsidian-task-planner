@@ -1,12 +1,13 @@
 import { isValidDueDate } from "../../editor/due-date-edit";
 import { fencedCodeBlockLines } from "../parsers/code-block";
+import { ignoredText, visibleMetadata } from "../parsers/compatibility";
 import { LineParser } from "../parsers/line-parser";
-import { asEmoji, isEmoji, isShared, semanticKey, type TaskFormat } from "../parsers/task-format";
+import { asEmoji, duplicateKeys, isEmoji, isShared, semanticKey, type TaskFormat } from "../parsers/task-format";
 
 import type { TaskPlannerSettings } from "../../settings/types";
 import type { TaskField } from "../parsers/task-format";
 
-export type MigrationMode = "legacy" | TaskFormat;
+export type MigrationMode = "legacy" | "resolve" | TaskFormat;
 export interface NotePreview {
   before: string;
   after: string;
@@ -63,7 +64,7 @@ function project(text: string, mode: MigrationMode, audit?: { settings: TaskPlan
       if (key.toLowerCase() === "priority" && value === "critical") audit.stats.oldPriorities = (audit.stats.oldPriorities ?? 0) + 1;
     }
   }
-  const duplicates = parser.duplicates(text);
+  const duplicates = duplicateKeys(all);
   if (duplicates.length) return { reason: `Duplicate ${duplicates.join(", ")}` };
   const fields = all.filter((f) => isShared(f.key) && !f.match[0].startsWith("@"));
   const keys = fields.map((f) => semanticKey(f.key));
@@ -84,6 +85,7 @@ function project(text: string, mode: MigrationMode, audit?: { settings: TaskPlan
     if (!symbol || (["due", "completion", "cancelled", "scheduled", "created", "start"].includes(name) && !isValidDueDate(String(value)))) return { reason: `Unsupported ${key}` };
     expected.unshift(symbol);
     let replacement = raw;
+    if (mode === "resolve") continue;
     if (mode === "emoji" && !isEmoji(raw)) replacement = symbol;
     else if (mode === "dataview" && (isEmoji(raw) || (audit && !raw.startsWith(`[${canonical}::`)))) replacement = `[${canonical}:: ${normalized}]`;
     else if (key.toLowerCase() === "completed") replacement = raw.replace(/completed/i, canonical);
@@ -103,7 +105,7 @@ function project(text: string, mode: MigrationMode, audit?: { settings: TaskPlan
 // The user must choose. Rebuild from the original on every choice and on restore.
 function alternatives(text: string, mode: MigrationMode, settings: TaskPlannerSettings) {
   const fields = parser.acceptedAttributes(text);
-  const duplicates = parser.duplicates(text);
+  const duplicates = duplicateKeys(fields);
   const key = duplicates[0];
   if (duplicates.length !== 1 || !["due", "priority"].includes(key) || holdReason(text, fields, mode, settings)) return undefined;
   const repeated = fields.filter((f) => semanticKey(f.key) === key);
@@ -130,21 +132,21 @@ export function previewNote(before: string, mode: MigrationMode, audit?: { setti
   const lines = parts.filter((_, i) => i % 2 === 0);
   const fenced = fencedCodeBlockLines(lines);
   const preview: NotePreview = { before, after: before, changes: [], skipped: [] };
-  let yaml = /^\uFEFF?---\s*$/.test(lines[0]);
-  let html = false;
-  let comment = false;
+  if (mode === "resolve" && ignoredText(before)) return preview;
+  const visible = visibleMetadata(lines, fenced);
   lines.forEach((text, i) => {
-    if (yaml) {
-      if (i > 0 && /^(?:---|\.\.\.)\s*$/.test(text)) yaml = false;
-      return;
+    if (!visible(text, i)) return;
+    if (mode === "resolve") {
+      // Never normalize anything else during a repair, even in the same task.
+      const parsed = parser.parseLine(text);
+      if (!parsed.checkbox) return;
+      const fields = parser.acceptedAttributes(parsed.line);
+      if (!duplicateKeys(fields).length || String(parser.parseAttributes(parsed.line, fields).attributes["ignore"]) === "true") return;
+      if (!/^\s*(?:[-*]|\d+\.)\s+\[.\]\s+/.test(text)) {
+        preview.skipped.push({ line: i + 1, reason: "Remove the repeated field in the original note." });
+        return;
+      }
     }
-    if (fenced.has(i)) return;
-    const hidden = html || comment;
-    for (const m of text.matchAll(/<!--|-->|%%/g)) {
-      if (m[0] === "%%") comment = !comment;
-      else html = m[0] === "<!--";
-    }
-    if (hidden || comment || html || /<!--|-->|%%/.test(text)) return;
     // Do not reinterpret indented code, block quotes or alternative Markdown
     // list markers as Planner tasks. Surface them instead of claiming a clean scan.
     if (audit && /^(?: {4}|[ \t]*\t|\s*>|\s*\+|\s*\d+\))/.test(text) && /^[> \t]*(?:[-*+]|\d+[.)])\s+\[.\]\s+/.test(text)) {

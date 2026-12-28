@@ -1,4 +1,4 @@
-import { appendField, asEmoji, emojiPattern, isEmoji, isShared, parseEmoji, semanticKey, type TaskField, type TaskFormat } from "./task-format";
+import { appendField, duplicateKeys, asEmoji, emojiPattern, isEmoji, isShared, parseEmoji, semanticKey, type TaskField, type TaskFormat } from "./task-format";
 import { TaskPlannerSettings } from "../../settings";
 import { AttributesStructure, LineStructure } from "../../types";
 import { Completion } from "../operations/completion";
@@ -115,14 +115,9 @@ export class LineParser {
   }
 
   // Priority shortcuts like @high are converted to [priority:: high]
-  parseAttributes(text: string): AttributesStructure {
-    const matches = this.candidates(text);
-
+  parseAttributes(text: string, accepted = this.acceptedAttributes(text)): AttributesStructure {
     const res: Record<string, string | boolean> = {};
     const tags = this.parseHashtags(text);
-    if (matches.length === 0) return { textWithoutAttributes: text, attributes: res, tags };
-
-    const accepted = this.acceptedAttributes(text, matches);
     if (accepted.length === 0) return { textWithoutAttributes: text, attributes: res, tags };
     accepted.forEach(({ key: attrKey, value: attrValue }) => {
       if (LineParser.PRIORITY_SHORTCUTS.includes(attrKey) && attrValue === true) {
@@ -151,6 +146,7 @@ export class LineParser {
   }
 
   acceptedAttributes(text: string, matches: RegExpMatchArray[] = this.candidates(text)): TaskField[] {
+    if (!matches.length) return [];
     const ignored = this.mergeSpans([...this.codeSpans(text), ...this.wikiLinkSpans(text), ...this.angleContextSpans(text), ...this.markdownLinkSpans(text, true), ...this.uriSpans(text), ...this.emailSpans(text)]);
     const containers = this.delimiterSpans(text, ignored);
     const accepted: { match: RegExpMatchArray; key: string; value: string | boolean }[] = [];
@@ -172,15 +168,7 @@ export class LineParser {
   }
 
   duplicates(text: string): string[] {
-    const seen = new Set<string>();
-    const duplicates = new Set<string>();
-    for (const { key, match } of this.acceptedAttributes(text)) {
-      if (match[0].startsWith("@") || !isShared(key)) continue;
-      const name = semanticKey(key);
-      if (seen.has(name)) duplicates.add(name);
-      seen.add(name);
-    }
-    return [...duplicates];
+    return duplicateKeys(this.acceptedAttributes(text));
   }
 
   formatFor(text: string): TaskFormat {

@@ -1,11 +1,13 @@
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal, Notice, type TFile } from "obsidian";
 
 import { button, check, el, icon } from "./setup-elements";
+import { LineParser } from "../core/parsers/line-parser";
+import { isEmoji, semanticKey } from "../core/parsers/task-format";
 import { MigrationSession, type Candidate, type Defaults, type Goal, type SaveDefaults, type Scan } from "../lib/migration-session";
 
 import type { TaskPlannerSettings } from "../settings/types";
 
-const formats = { dataview: "Dataview fields", emoji: "Tasks emoji", legacy: "Keep both formats", restore: "Restore a backup" };
+const formats = { resolve: "Resolve conflicts", dataview: "Dataview fields", emoji: "Tasks emoji", legacy: "Keep both formats", restore: "Restore a backup" };
 const count = (n: number, name: string) => `${n} ${name}${n === 1 ? "" : "s"}`;
 const describe = (d: Defaults) => `${formats[d.taskFormat]} · ${d.completedDateAttribute}`;
 function totals(scan: Scan) {
@@ -20,6 +22,7 @@ export class TaskMigrationModal extends Modal {
   private chosenNotes = new Set<Candidate>();
   private update = false;
   private goal: Goal = "dataview";
+  private repair = false;
   private scan!: Scan;
   private busy = false;
   private body!: HTMLElement;
@@ -32,15 +35,17 @@ export class TaskMigrationModal extends Modal {
     app: App,
     private settings: TaskPlannerSettings,
     dir: string,
-    save: SaveDefaults
+    save: SaveDefaults,
+    private readonly affected?: ReadonlySet<TFile>
   ) {
     super(app);
-    this.session = new MigrationSession(app, settings, dir, save);
+    this.session = new MigrationSession(app, settings, dir, save, affected);
   }
   onOpen(): void {
     this.setTitle("Compatibility center");
     this.contentEl.classList.add("task-planner-migration", "tp-setup");
-    void this.load("dataview", "choose");
+    if (this.affected) void this.load("resolve", "review");
+    else void this.load("dataview", "choose");
   }
   onClose(): void {
     this.generation++;
@@ -57,7 +62,10 @@ export class TaskMigrationModal extends Modal {
     root.replaceChildren();
     root.scrollTop = 0;
     const steps = el(root, "ol", "tp-steps");
-    ["Setup", "Review", "Confirm", "Verify"].forEach((label, i) => {
+    const repair = this.repair;
+    const labels = repair ? ["Choose", "Confirm", "Verify"] : ["Setup", "Review", "Confirm", "Verify"];
+    if (repair) step = Math.max(0, step - 1);
+    labels.forEach((label, i) => {
       const item = el(steps, "li", i < step ? "tp-past" : "");
       if (i === step) item.setAttribute("aria-current", "step");
       el(item, "span", "", i < step ? "✓" : String(i + 1));
@@ -73,6 +81,7 @@ export class TaskMigrationModal extends Modal {
     heading.focus({ preventScroll: true });
   }
   private async load(goal: Goal, stage: "choose" | "review" | "verify", message = "") {
+    this.repair = goal === "resolve";
     const id = ++this.generation;
     this.chosenNotes.clear();
     if (this.scan) this.scan.rows = [];
@@ -113,7 +122,7 @@ export class TaskMigrationModal extends Modal {
     const { skipped } = totals(s);
     const conflicts = s.rows.reduce((n, row) => n + (row.plan.conflicts?.length ?? 0), 0);
     s.rows = []; // Never reuse the inventory as an approved preview.
-    this.screen(0, "One task, two views", "Plan your week here. Let Tasks handle queries and repeating tasks. Match date formats so completed work shows up in reports.");
+    this.screen(0, s.oldDates || s.oldPriorities ? "Some fields may be missing from Tasks" : "One task, two views", "Plan your week here. Let Tasks handle queries and repeating tasks. Match date formats so completed work shows up in reports.");
     const report = el(this.body, "section", "tp-report");
     el(report, "strong", "", `${count(s.tasks, "task")} · ${count(s.checked, "note")} checked`);
     el(report, "span", "tp-hint", `${s.excluded} excluded · Read only`);
@@ -191,6 +200,10 @@ export class TaskMigrationModal extends Modal {
     const s = this.scan;
     const { skipped, changes } = totals(s);
     const restoring = s.goal === "restore";
+    if (s.goal === "resolve") {
+      this.status.textContent = [skipped && `${count(skipped, "task")} to review`, changes && count(changes, "proposed change"), s.excluded && `${s.excluded} excluded`].filter(Boolean).join(" · ");
+      return;
+    }
     this.status.textContent = restoring ? `${count(s.rows.length, "matching note")} · ${s.unmatched} unavailable or older` : `${count(changes, "change")} · ${skipped} skipped · ${count(s.checked, "note")} checked · ${s.excluded} excluded`;
   }
   private summary() {
@@ -207,26 +220,39 @@ export class TaskMigrationModal extends Modal {
   private review() {
     const s = this.scan;
     const restoring = s.goal === "restore";
-    this.screen(
-      1,
-      restoring ? "What should we restore?" : `Review · ${formats[s.goal]}`,
-      restoring
-        ? "Only unchanged matches are available. Compare the original before restoring."
-        : s.rows.length
-          ? s.rows.length === 1
-            ? "Review the changes below. Skipped lines stay untouched."
-            : "Open a note to review and include it. Skipped lines stay untouched."
-          : s.to
-            ? "Review the default for new tasks."
-            : "No edits needed for the supported fields."
-    );
+    const repair = s.goal === "resolve";
+    if (repair) {
+      const one = s.rows.length === 1 && s.rows[0].plan.conflicts?.length === 1 && totals(s).changes + totals(s).skipped === 1 ? s.rows[0].plan.conflicts[0].key : undefined;
+      const title = one ? `Which ${one === "due" ? "due date" : "priority"} should Planner use?` : "Resolve repeated fields";
+      this.screen(
+        1,
+        s.rows.length ? title : s.excluded ? "Some notes couldn’t be checked" : "No conflicts found in the checked notes",
+        s.rows.length ? "Edits are paused to protect your notes. Choose what to keep or open the source. Nothing changes until you confirm." : "The notes may have changed since the board loaded."
+      );
+    } else
+      this.screen(
+        1,
+        restoring ? "What should we restore?" : `Review · ${formats[s.goal]}`,
+        restoring
+          ? "Only unchanged matches are available. Compare the original before restoring."
+          : s.rows.length
+            ? s.rows.length === 1
+              ? "Review the changes below. Skipped lines stay untouched."
+              : "Open a note to review and include it. Skipped lines stay untouched."
+            : s.to
+              ? "Review the default for new tasks."
+              : "No edits needed for the supported fields."
+      );
     this.summary();
     if (this.mismatch(s.goal)) el(this.body, "p", "tp-warn", `You chose ${formats[s.goal]}. Set the same format in Tasks to keep queries working.`);
-    button(this.footer, "Back", () => void this.load("dataview", "choose"));
-    if (s.rows.length) button(this.footer, "Rescan", () => void this.load(s.goal, "review"), "tp-plain");
+    if (repair) button(this.footer, "Back to board", () => this.close());
+    else button(this.footer, "Back", () => void this.load("dataview", "choose"));
+    if (s.rows.length && !repair) button(this.footer, "Rescan", () => void this.load(s.goal, "review"), "tp-plain");
+    if (repair && !s.rows.length) return;
     const action = button(this.footer, "Continue", () => this.confirm(), "mod-cta");
     const sync = () => {
       action.disabled = !this.chosenNotes.size && !this.update;
+      action.hidden = repair && action.disabled;
       action.textContent = this.chosenNotes.size ? `Review ${count(this.chosenNotes.size, "note")}` : this.update ? "Review defaults" : "Continue";
     };
     if (s.to) {
@@ -280,7 +306,7 @@ export class TaskMigrationModal extends Modal {
       this.page = 0;
       render();
     };
-    if (totals(s).skipped)
+    if (!repair && totals(s).skipped)
       check(bar, "Skipped only", this.issues, (checked) => {
         this.issues = checked;
         this.page = 0;
@@ -288,12 +314,12 @@ export class TaskMigrationModal extends Modal {
       });
     render();
   }
-  private row(list: HTMLElement, row: Candidate, restore: boolean, sync: () => void) {
+  private row(list: HTMLElement, row: Candidate, restore: boolean, sync: () => void, expanded = false) {
     const { path, plan } = row;
     const details = el(list, "details", "tp-note");
     const line = el(details, "summary");
     el(line, "bdi", "", path);
-    el(line, "span", "tp-count", count(plan.changes.length, "change") + (!restore && plan.skipped.length ? ` · ${plan.skipped.length} skipped` : ""));
+    if (!this.repair || this.scan.rows.length > 1) el(line, "span", "tp-count", count(plan.changes.length, "change") + (!restore && plan.skipped.length ? ` · ${plan.skipped.length} ${this.scan.goal === "resolve" ? "unresolved" : "skipped"}` : ""));
     const show = () => details.classList.toggle("tp-selected", this.chosenNotes.has(row));
     show();
     const expand = () => {
@@ -302,23 +328,53 @@ export class TaskMigrationModal extends Modal {
       const source = plan.before.split(/\r\n?|\n/);
       if (!restore)
         for (const conflict of plan.conflicts ?? []) {
-          const warning = el(details, "div", "tp-warn");
-          const label = el(warning, "label", "tp-resolution", `Line ${conflict.line} · Duplicate ${conflict.key}. Keep one:`);
-          const select = el(label, "select", "dropdown");
-          el(select, "option", "", "Leave unchanged").value = "";
-          for (const value of conflict.values) el(select, "option", "", value).value = value;
-          select.value = row.choices?.[conflict.line] ?? "";
-          if (!select.value) el(warning, "code", "", conflict.text).dir = "auto";
-          select.onchange = () => {
-            this.session.resolve(this.scan, row, conflict.line, select.value);
+          const current = row.choices?.[conflict.line] ?? "";
+          const choose = (value: string, control: HTMLElement) => {
+            const selector = this.repair ? ".tp-keep" : "select";
+            const index = Array.from(details.querySelectorAll(selector)).indexOf(control);
+            this.session.resolve(this.scan, row, conflict.line, value);
             this.chosenNotes.delete(row);
             this.tally();
             sync();
-            const fresh = this.row(list, row, restore, sync);
+            const fresh = this.row(list, row, restore, sync, true);
             details.replaceWith(fresh);
-            fresh.open = true;
-            fresh.querySelector("summary")?.focus();
+            (fresh.querySelectorAll<HTMLElement>(selector)[index] ?? fresh.querySelector("summary"))?.focus({ preventScroll: true });
           };
+          if (this.repair) {
+            const box = el(details, "div", "tp-fix");
+            const parser = new LineParser();
+            const text = parser.parseLine(conflict.text).line;
+            const fields = parser.acceptedAttributes(text);
+            const name = parser
+              .parseAttributes(text, fields)
+              .textWithoutAttributes.replace(/\s*\^[\w-]+$/u, "")
+              .trim();
+            el(box, "strong", "", name || `Line ${conflict.line}`).dir = "auto";
+            const label = `Line ${conflict.line} · Keep ${conflict.key === "due" ? "due date" : "priority"}`;
+            el(box, "div", "tp-hint", label);
+            const group = el(box, "div", "tp-resolution");
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", label);
+            for (const value of conflict.values) {
+              const selected = current === value;
+              const field = fields.find((f) => semanticKey(f.key) === conflict.key && String(f.value) === value);
+              const option = button(group, "", () => choose(selected ? "" : value, option), "tp-keep");
+              option.value = value;
+              option.setAttribute("aria-pressed", String(selected));
+              el(option, "strong", "", selected ? `✓ ${value}` : value).dir = "ltr";
+              if (field) el(option, "span", "", isEmoji(field.match[0]) ? "Tasks emoji" : "Dataview field");
+            }
+            button(box, "Open source", () => void this.openSource(row, conflict.line), "tp-plain");
+          } else {
+            const warning = el(details, "div", "tp-warn");
+            const label = el(warning, "label", "tp-resolution", `Line ${conflict.line} · Duplicate ${conflict.key}. Keep one:`);
+            const select = el(label, "select", "dropdown");
+            el(select, "option", "", "Leave unchanged").value = "";
+            for (const value of conflict.values) el(select, "option", "", value).value = value;
+            select.value = current;
+            if (!select.value) el(warning, "code", "", conflict.text).dir = "auto";
+            select.onchange = () => choose(select.value, select);
+          }
         }
       if (!restore)
         for (const { line, reason } of plan.skipped) {
@@ -342,6 +398,10 @@ export class TaskMigrationModal extends Modal {
           sync();
         }).setAttribute("aria-label", `${restore ? "Restore" : "Include"} ${path}`);
     };
+    if (expanded) {
+      details.open = true;
+      expand();
+    }
     details.ontoggle = () => {
       expand();
       if (details.open && this.scan.rows.length > 1) details.scrollIntoView?.({ block: "nearest" });
@@ -353,7 +413,7 @@ export class TaskMigrationModal extends Modal {
       if (row.file.path !== row.path || this.app.vault.getAbstractFileByPath(row.path) !== row.file) throw new Error("Moved");
       await this.app.workspace.getLeaf("tab").openFile(row.file, { eState: { line: line - 1 } });
       this.close();
-      new Notice("After editing, reopen the metadata review. Selections were cleared.");
+      new Notice(this.scan.goal === "resolve" ? "Save the note to update the board. Selections were cleared." : "After editing, reopen the metadata review. Selections were cleared.");
     } catch {
       new Notice("Could not open that note. Rescan to check its location.");
     }
@@ -418,12 +478,28 @@ export class TaskMigrationModal extends Modal {
     const s = this.scan;
     const restore = s.goal === "restore";
     const pending = this.mismatch(s.goal) || s.rows.length || s.to || s.warnings.length;
-    this.screen(3, restore ? "Restore verified" : pending ? "Some checks remain" : !s.tasks ? "No supported tasks found" : s.goal === "legacy" ? "Legacy names checked" : "Supported fields match", message);
+    this.screen(
+      3,
+      restore
+        ? "Restore verified"
+        : s.goal === "resolve"
+          ? pending || s.excluded
+            ? "Some tasks still need review"
+            : "No conflicts left in the checked notes"
+          : pending
+            ? "Some checks remain"
+            : !s.tasks
+              ? "No supported tasks found"
+              : s.goal === "legacy"
+                ? "Legacy names checked"
+                : "Supported fields match",
+      message
+    );
     this.summary();
     if (!restore) {
       if (this.mismatch(s.goal)) el(this.body, "p", "tp-warn", `In Settings → Tasks → Task format, choose ${formats[s.goal]}. Then check a real Tasks query.`);
       if (s.to) el(this.body, "p", "tp-warn", `New tasks still use ${describe(s.from)}.`);
-      el(this.body, "p", "tp-hint", "Only supported fields in included notes were checked. In Tasks, check the format and global filter. Test your queries separately.");
+      el(this.body, "p", "tp-hint", s.goal === "resolve" ? "Only your chosen duplicates were removed. Formats and defaults were left alone." : "Only supported fields in included notes were checked. In Tasks, check the format and global filter. Test your queries separately.");
       button(this.footer, "Restore a backup", () => void this.load("restore", "review"), "tp-plain");
     }
     if (s.rows.length || s.to || restore) button(this.footer, restore ? "Check formats" : "Review remaining", () => (restore ? void this.load("dataview", "choose") : this.review()));

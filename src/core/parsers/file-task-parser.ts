@@ -1,4 +1,5 @@
 import { fencedCodeBlockLines } from "./code-block";
+import { ignoredText, visibleMetadata } from "./compatibility";
 import { ParseError } from "../../lib/errors";
 import { TaskPlannerSettings } from "../../settings";
 import { FileAdapter, TaskItem, TaskParsingResult } from "../../types";
@@ -80,7 +81,10 @@ export class FileTaskParser<TFile> {
     const lines = content.split(/\r\n|\r|\n/);
     const fencedLines = fencedCodeBlockLines(lines);
 
+    const visible = visibleMetadata(lines, fencedLines);
+    const excluded = ignoredText(content);
     const parsingResults = lines.map((line, number) => {
+      const check = !excluded && visible(line, number);
       if (fencedLines.has(number)) {
         return {
           lineNumber: number,
@@ -90,7 +94,10 @@ export class FileTaskParser<TFile> {
       }
 
       const result = this.statusOperations.toTask<TFile>(line, number);
-      if (result.task) result.task.sourceLine = line;
+      if (result.task) {
+        result.task.sourceLine = line;
+        if (!check && result.task.attention) delete result.task.attention;
+      }
       return result;
     });
 

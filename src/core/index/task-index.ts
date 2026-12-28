@@ -18,6 +18,11 @@ export class TaskIndex<T> {
   files: TasksInFiles<T>[] = [];
   private _tasksCache: TaskItem<T>[] | null = null;
   private parseSequence = 0;
+  private loaded = false;
+
+  get initialLoadComplete(): boolean {
+    return this.loaded;
+  }
   private activeParses = new Map<T, number>();
   private filesLoading: Set<T> | null = null;
 
@@ -66,6 +71,7 @@ export class TaskIndex<T> {
       const tasks = await this.deps.folderTaskParser.parseFiles(filteredFiles);
       if (this.filesLoading !== changedFiles) return;
       this.filesLoading = null;
+      this.loaded = true;
       this.files = tasks.filter((entry) => !changedFiles.has(entry.file.file) && !this.ignoreFile(entry.file)).concat(this.files.filter((entry) => changedFiles.has(entry.file.file) && !this.ignoreFile(entry.file)));
       this.invalidateCache();
       await this.triggerUpdate();

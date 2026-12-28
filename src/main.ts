@@ -13,7 +13,7 @@
  * See LICENSE file for full license text.
  */
 
-import { App, Notice, Platform, Plugin, PluginManifest, TFile } from "obsidian";
+import { App, Platform, Plugin, PluginManifest, TFile } from "obsidian";
 
 import { CompleteLineCommand, OpenPlanningCommand, OpenReportCommand, QuickAddCommand, ToggleOngoingTaskCommand, ToggleTaskCommand } from "./commands";
 import { FileTaskParser, FolderTaskParser, StatusOperations, TaskIndex } from "./core";
@@ -37,7 +37,6 @@ export default class TaskPlannerPlugin extends Plugin {
   folderTaskParser!: FolderTaskParser<TFile>;
   taskIndex!: TaskIndex<TFile>;
   private wizard?: TaskMigrationModal;
-  private upgradeNotice?: Notice;
   private onboarding?: OnboardingModal;
   private settingsWritesBlockedForDowngrade = false;
   private hasWarnedAboutBlockedSettingsWrite = false;
@@ -110,8 +109,6 @@ export default class TaskPlannerPlugin extends Plugin {
       // Show onboarding modal for first-time users
       if (!this.settings.hasSeenOnboarding) {
         this.showOnboardingModal();
-      } else if (!this.settingsWritesBlockedForDowngrade && this.settings.completedDateAttribute === "completed") {
-        this.offerCompatibilityCheck();
       }
 
       // Warn about native menus (icons won't show in context menus)
@@ -143,12 +140,13 @@ export default class TaskPlannerPlugin extends Plugin {
     });
 
     this.registerView(PlanningView.viewType, (leaf) => {
-      const view = new PlanningView(
+      const view: PlanningView = new PlanningView(
         {
           logger: this.logger,
           taskIndex: this.taskIndex,
           onQuickAdd: () => this.openQuickAddModal(),
           onReviewMetadata: () => this.reviewMetadata(),
+          onResolve: (files, automatic) => this.resolveConflicts(view, files, automatic),
         },
         this.settings,
         leaf
@@ -275,7 +273,6 @@ export default class TaskPlannerPlugin extends Plugin {
           .finally(() => {
             if (!this.onboarding) return;
             if (action === "board") void this.openPlanningView();
-            if (action === "review") this.reviewMetadata();
           });
       },
       this.manifest.name
@@ -283,27 +280,22 @@ export default class TaskPlannerPlugin extends Plugin {
     this.onboarding.open();
   }
 
-  private offerCompatibilityCheck(): void {
-    const key = "task-planner:v3-compatibility";
-    if (this.app.loadLocalStorage(key)) return;
-    const message = createFragment();
-    const box = message.createDiv({ cls: "tp-upgrade" });
-    box.createEl("strong", { text: `${this.manifest.name} 3` });
-    box.createDiv({ text: "Tasks may miss dates stored under “completed”. Review your setup now or later from the board menu. No automatic conversion." });
-    const actions = box.createDiv();
-    actions.createEl("button", { text: "Check compatibility" }).onclick = () => this.reviewMetadata();
-    actions.createEl("button", { text: "Not now" }).onclick = () => this.upgradeNotice?.hide();
-    this.upgradeNotice = new Notice(message, 20000);
-    this.app.saveLocalStorage(key, true);
+  private resolveConflicts(view: PlanningView, files: ReadonlySet<TFile>, automatic: boolean): void {
+    // Remember only whether we introduced this guide. The index owns all issue state.
+    const key = "task-planner:conflicts-introduced";
+    if (automatic && (this.settingsWritesBlockedForDowngrade || !this.manifest.dir || this.app.loadLocalStorage(key) || this.app.workspace.getActiveViewOfType(PlanningView) !== view || view.containerEl.ownerDocument.querySelector(".modal-container"))) return;
+    if (this.wizard?.containerEl.isConnected) return;
+    this.reviewMetadata(files);
+    if (this.wizard?.containerEl.isConnected) this.app.saveLocalStorage(key, true);
   }
-  reviewMetadata(): void {
-    this.upgradeNotice?.hide();
+
+  reviewMetadata(affected?: ReadonlySet<TFile>): void {
     if (this.settingsWritesBlockedForDowngrade || !this.manifest.dir) {
       showErrorNotice("Cannot migrate with newer settings or an unknown plugin folder.");
       return;
     }
     if (this.wizard?.containerEl.isConnected) return;
-    const dialog: TaskMigrationModal = new TaskMigrationModal(this.app, this.settings, this.manifest.dir, (from, to) => this.changeDefaults(dialog, from, to));
+    const dialog: TaskMigrationModal = new TaskMigrationModal(this.app, this.settings, this.manifest.dir, (from, to) => this.changeDefaults(dialog, from, to), affected);
     this.wizard = dialog;
     dialog.open();
   }
@@ -342,7 +334,6 @@ export default class TaskPlannerPlugin extends Plugin {
   }
 
   onunload(): void {
-    this.upgradeNotice?.hide();
     this.wizard?.close();
     this.wizard = undefined;
     this.onboarding?.close();

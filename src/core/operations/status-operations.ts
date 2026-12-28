@@ -1,6 +1,7 @@
 import { Completion } from "./completion";
 import { TaskPlannerSettings } from "../../settings";
 import { AttributesStructure, TaskItem, TaskParsingResult, TaskStatus } from "../../types";
+import { taskAttention } from "../parsers/compatibility";
 import { LineParser } from "../parsers/line-parser";
 
 export class StatusOperations {
@@ -132,7 +133,8 @@ export class StatusOperations {
         isTask: false,
         indentLevel,
       };
-    const attributesMatching = this.lineParser.parseAttributes(parsedLine.line);
+    const fields = this.lineParser.acceptedAttributes(parsedLine.line);
+    const attributesMatching = this.lineParser.parseAttributes(parsedLine.line, fields);
     const task = {
       status: this.markToStatus(parsedLine.checkbox[1]),
       text: attributesMatching.textWithoutAttributes,
@@ -140,6 +142,8 @@ export class StatusOperations {
       tags: attributesMatching.tags,
       file: undefined,
     } as TaskItem<T>;
+    const attention = taskAttention(fields);
+    if (attention && String(task.attributes?.["ignore"]) !== "true") task.attention = attention;
     const res: TaskParsingResult<T> = {
       lineNumber,
       isTask: true,
