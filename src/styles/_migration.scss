@@ -200,7 +200,7 @@
       flex: 1 1 122px;
       gap: 3px;
       height: auto;
-      border: 1px solid var(--tp-edge);
+      border: 1px solid color-mix(in srgb, var(--text-normal) 60%, var(--background-primary));
       padding: 10px 12px;
       box-shadow: none;
       font-variant-numeric: tabular-nums;
