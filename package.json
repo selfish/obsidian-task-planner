@@ -118,14 +118,14 @@
     },
     "mocha@12.0.3": {
       "glob": "14.0.6",
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "test-exclude@7.0.2": {
       "glob": "14.0.6",
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "eslint-plugin-n@17.10.3": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     }
   }
 }
