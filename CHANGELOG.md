@@ -4,6 +4,12 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 ## [Unreleased]
 
+## [3.0.1] - 2027-01-01
+
+### Fixed
+
+- Use Obsidian’s native element helper in onboarding and the Compatibility center. No changes to task formatting, settings, or vault data.
+
 ## [3.0.0] - 2027-01-01
 
 ### Read before upgrading from 2.2.2

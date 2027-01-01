@@ -1,6 +1,6 @@
 {
   "name": "obsidian-task-planner",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Turn Markdown tasks across your Obsidian vault into a drag-and-drop planning board for Today, backlog, overdue, and future horizons.",
   "main": "main.js",
   "scripts": {
