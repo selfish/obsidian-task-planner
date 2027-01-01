@@ -37,8 +37,8 @@ export function visibleMetadata(lines: string[], fenced: Set<number>) {
     }
     if (fenced.has(i)) return false;
     const hidden = html || comment;
-    if (!hidden && !/<!--|-->|%%/.test(text)) return true;
-    for (const m of text.matchAll(/<!--|-->|%%/g)) {
+    if (!hidden && !/<!--|--!?>|%%/.test(text)) return true;
+    for (const m of text.matchAll(/<!--|--!?>|%%/g)) {
       if (m[0] === "%%") comment = !comment;
       else html = m[0] === "<!--";
     }
