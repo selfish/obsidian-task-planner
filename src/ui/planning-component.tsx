@@ -37,6 +37,11 @@ export interface PlanningComponentProps {
   onQuickAdd?: () => void;
 }
 
+// Keep inline due dates independent of the host's display digits and UTC offset.
+function boardDueDate(date: Moment): string {
+  return `${String(date.year()).padStart(4, "0")}-${String(date.month() + 1).padStart(2, "0")}-${String(date.date()).padStart(2, "0")}`;
+}
+
 interface AutoScrollTimer {
   id: number;
   ownerWindow: Window;
@@ -323,7 +328,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
   function moveToDate(date: Moment) {
     return (taskId: string) => {
       const todo = findTodo(taskId);
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Moving ${taskId} to ${dateStr}`);
       if (!todo) {
         deps.logger.warn(`Todo ${taskId} not found, couldn't move`);
@@ -343,7 +348,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
         deps.logger.warn(`No todos found for batch move`);
         return;
       }
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Batch moving ${foundTodos.length} todos to ${dateStr}`);
       const tagsToRemove = getCustomHorizonTagsToRemove(foundTodos);
       const description = UndoManager.createMoveDescription(foundTodos.length, getDateLabel(date));
@@ -355,7 +360,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
   function moveToDateAndTag(date: Moment, tag: string) {
     return (taskId: string) => {
       const todo = findTodo(taskId);
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Moving ${taskId} to ${dateStr} with tag #${tag}`);
       if (!todo) {
         deps.logger.warn(`Todo ${taskId} not found, couldn't move`);
@@ -374,7 +379,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
         deps.logger.warn(`No todos found for batch move`);
         return;
       }
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Batch moving ${foundTodos.length} todos to ${dateStr} with tag #${tag}`);
       const description = UndoManager.createMoveDescription(foundTodos.length, `${getDateLabel(date)} (#${tag})`);
       // Reset status to Todo when moving to a date column (e.g., dragging out of In-Progress)
@@ -425,7 +430,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
   function moveToDateAndStatus(date: Moment, status: TaskStatus) {
     return (taskId: string) => {
       const todo = findTodo(taskId);
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Moving ${taskId} to ${dateStr}`);
       if (!todo) {
         deps.logger.warn(`Todo ${taskId} not found, couldn't move`);
@@ -443,7 +448,7 @@ export function PlanningComponent({ deps, settings, app, onRefresh, onOpenReport
         deps.logger.warn(`No todos found for batch move`);
         return;
       }
-      const dateStr = date.format("YYYY-MM-DD");
+      const dateStr = boardDueDate(date);
       deps.logger.debug(`Batch moving ${foundTodos.length} todos to ${dateStr} with status ${status}`);
       const description = UndoManager.createMoveDescription(foundTodos.length, `${getDateLabel(date)} (${getStatusLabel(status)})`);
       await undoableFileOps.combinedMoveWithUndo(foundTodos, settings.dueDateAttribute, dateStr, undefined, status, description);

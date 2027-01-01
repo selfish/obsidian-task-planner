@@ -7,6 +7,54 @@
     "source": "Official obsidianmd/obsidian-releases assets; SHA-256 values are independently pinned below"
   },
   "runtimes": {
+    "1.16.2/1.16.2": {
+      "app": {
+        "version": "1.16.2",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.16.2/obsidian-1.16.2.asar.gz",
+        "sha256": "f0e41f71c74476dee38cd2f10cdf9b69b27e2c2482885007acd9cb8f749aa7f0",
+        "minInstallerVersion": "1.16.2",
+        "maxInstallerVersion": "1.16.2"
+      },
+      "installer": {
+        "version": "1.16.2",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.16.2/Obsidian-1.16.2.AppImage",
+        "sha256": "f864abc0c82497b1487ba764f1b5332beb1673cd37ceb76c948f4d71fc73b8b5",
+        "electron": "45.3.4",
+        "chrome": "156.0.8078.100"
+      }
+    },
+    "1.15.1/1.15.1": {
+      "app": {
+        "version": "1.15.1",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/obsidian-1.15.1.asar.gz",
+        "sha256": "3f6808c14204063349d5a7a59b9f2f637958063fa85eeebe767e13e06d314c0f",
+        "minInstallerVersion": "1.15.1",
+        "maxInstallerVersion": "1.15.1"
+      },
+      "installer": {
+        "version": "1.15.1",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/Obsidian-1.15.1.AppImage",
+        "sha256": "515ff49bb263d08841069adc46002dae94562e5041fb7762b3a1dcb7be10a51a",
+        "electron": "43.8.9",
+        "chrome": "150.0.7871.250"
+      }
+    },
+    "1.15.0/1.15.0": {
+      "app": {
+        "version": "1.15.0",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.0/obsidian-1.15.0.asar.gz",
+        "sha256": "011c70f176e44f0b215597cf0d420bae424be73583f2cb0205d3e63a26a0aa40",
+        "minInstallerVersion": "1.15.0",
+        "maxInstallerVersion": "1.15.0"
+      },
+      "installer": {
+        "version": "1.15.0",
+        "url": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.0/Obsidian-1.15.0.AppImage",
+        "sha256": "1dd8cfb593deaa644101bdb4df65b159ed7985993b6572dd25fd1363459e91cc",
+        "electron": "43.8.4",
+        "chrome": "150.0.7871.250"
+      }
+    },
     "1.14.5/1.14.5": {
       "app": {
         "version": "1.14.5",

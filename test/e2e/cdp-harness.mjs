@@ -7,8 +7,8 @@ import { PinnedLauncher } from "./pinned-launcher.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
 const ARTIFACTS = path.join(ROOT, "artifacts/e2e");
-const appVersion = process.env.OBSIDIAN_VERSION ?? "1.14.5";
-const installerVersion = process.env.OBSIDIAN_INSTALLER_VERSION ?? "1.14.5";
+const appVersion = process.env.OBSIDIAN_VERSION ?? "1.16.2";
+const installerVersion = process.env.OBSIDIAN_INSTALLER_VERSION ?? "1.16.2";
 
 let client;
 let port;
@@ -108,7 +108,7 @@ function devToolsPort(proc) {
   });
 }
 
-export async function startObsidian({ language = "en", plugins = [] } = {}) {
+export async function startObsidian({ language = "en", digits, plugins = [] } = {}) {
   stderr = "";
   const launcher = new PinnedLauncher({ root: ROOT, appVersion, installerVersion });
   try {
@@ -117,7 +117,7 @@ export async function startObsidian({ language = "en", plugins = [] } = {}) {
       installerVersion,
       vault: path.join(ROOT, "test/e2e/vault"),
       copy: true,
-      localStorage: { language },
+      localStorage: digits ? { language, digits } : { language },
       plugins: [ROOT, path.join(ROOT, "test/e2e/helper-plugin"), ...plugins],
       args: ["--remote-debugging-port=0", "--test-type=webdriver"],
       spawnOptions: { stdio: ["ignore", "pipe", "pipe"] },
