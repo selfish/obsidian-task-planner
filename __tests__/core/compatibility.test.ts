@@ -27,6 +27,11 @@ it.each([`---\n${conflict}\n---`, `---\ntask-planner-ignore: true\n---\n${confli
   expect((await parse(text)).some((x) => x.attention)).toBe(false);
   expect(resolve(text).skipped).toEqual([]);
 });
+it("resumes conflict detection after either HTML comment terminator", async () => {
+  const text = ["<!--", conflict, "--!>", conflict, "<!--", conflict, "-->", conflict].join("\n");
+  expect((await parse(text)).filter((x) => x.attention)).toHaveLength(2);
+  expect(resolve(text).skipped.map((x) => x.line)).toEqual([4, 8]);
+});
 it("keeps other fields and never offers an edit on unsafe lines or fabricated choices", () => {
   const text = ["- [ ] Trip [priority:: critical] 🔽", "- [x] Rail [completed:: 2026-10-03]", "    " + conflict, "- [ ] No [due:: 2026-02-31] 📅 2026-04-01"].join("\r\n");
   const plan = resolve(text, { 1: "critical", 3: "2026-12-28", 4: "2026-04-01" });
