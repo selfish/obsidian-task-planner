@@ -11,6 +11,11 @@ String.prototype.contains = function(searchString: string): boolean {
   return this.includes(searchString);
 };
 
+// Obsidian appends the element in the caller's document, including pop-outs.
+HTMLElement.prototype.createEl = function (this: HTMLElement, tag: string) {
+  return this.appendChild(this.ownerDocument.createElement(tag));
+} as HTMLElement['createEl'];
+
 // Add HTMLElement.setText extension used by Obsidian
 declare global {
   interface HTMLElement {
