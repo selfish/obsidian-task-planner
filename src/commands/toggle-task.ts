@@ -1,6 +1,7 @@
 import { Command, Editor, MarkdownFileInfo, MarkdownView } from "obsidian";
 
 import { StatusOperations } from "../core";
+import { showErrorNotice } from "../lib/user-notice";
 import { TaskStatus } from "../types";
 
 export class ToggleTaskCommand implements Command {
@@ -17,7 +18,12 @@ export class ToggleTaskCommand implements Command {
 
     if (task.isTask && task.task) {
       const newCheckmark = task.task.status === TaskStatus.Complete ? " " : "x";
-      line = this.lineOperations.setCheckmark(line, newCheckmark);
+      try {
+        line = this.lineOperations.setCheckmark(line, newCheckmark);
+      } catch {
+        showErrorNotice("Check conflicting dates or duplicate fields before changing status.");
+        return;
+      }
       editor.setLine(lineNumber, line);
     }
   }

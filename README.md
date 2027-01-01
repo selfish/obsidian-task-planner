@@ -4,6 +4,8 @@
 
 Task Planner turns Markdown checkboxes across your notes into a drag-and-drop time-planning board for Today, backlog, overdue, and future horizons. Move a card and its source task updates in place.
 
+> **Upgrading from [2.2.2](https://github.com/selfish/obsidian-task-planner/blob/2.2.2/README.md)?** The v3 preview never converts notes on startup. The board flags repeated fields automatically. Only affected tasks pause. **Resolve conflict** lets you choose what to keep; **⋯ → Compatibility center** also offers format changes and recovery. Even without conversion, status and priority edits can affect [queries and scripts](docs/UPGRADE.md#queries-and-scripts).
+
 [Install from Obsidian's plugin directory](https://obsidian.md/plugins?id=task-planner)
 
 ![Task Planner in Obsidian showing Today columns and future horizons for backlog, overdue, weekdays, and a custom launch date](docs/assets/task-planner-hero.png)
@@ -67,20 +69,25 @@ Supported task statuses:
 - [!] Attention required
 ```
 
-Priority values are `critical`, `high`, `medium`, `low`, and `lowest`.
+Priority values are `highest`, `high`, `medium`, `low`, and `lowest`. Legacy `critical` still works.
 
 ### Use readable Markdown metadata
 
-Task Planner reads and writes Dataview-compatible inline fields:
+Task Planner reads Dataview inline fields and Tasks emoji together. Neither plugin is required:
 
 ```markdown
 - [ ] Schedule the review [due:: 2026-08-10] [priority:: medium]
+- [ ] Schedule the review 📅 2026-08-10 🔼
 - [ ] Keep this visible [selected:: true]
 ```
 
-Dataview is not required. The Markdown remains readable and editable without Task Planner.
+Choose **Settings → Task Planner → Task attributes → New task metadata** for tasks without shared fields. Planner normally edits each field in its current format. On mixed lines it adds inline fields. New inline dates default to `completion` for done and `cancelled` for canceled. A saved `completed` or custom completion key still applies. [How Planner chooses a format](docs/TASK-METADATA.md#how-planner-chooses-a-format)
 
-Optional shorthand expansion can convert attributes when you complete a line:
+Planner recognizes a subset of recurrence, dependency and completion-action syntax. It does not execute those rules. **Complete recurring tasks in Tasks** to generate their next occurrence. Tasks reads one format at a time and may miss dates before unknown fields. Planner does not reorder fields to work around that. Use **Set task due date** to explicitly resolve duplicate due dates; otherwise [review conflicts in the note](docs/TASK-METADATA.md#conflicts).
+
+**Recommended: pair Planner with [Tasks](https://obsidian.md/plugins?id=obsidian-tasks-plugin).** Plan here, then use Tasks for recurring work and queries. For plain text without emoji, choose **Dataview** in Tasks and **Dataview fields** in **Task Planner: Open compatibility center**. The Dataview plugin is optional. Compare the exact changes, resolve duplicate dates or priorities, and choose notes and defaults separately. Backups are plain text and may sync. [How to restore](docs/UPGRADE.md#restore-a-note)
+
+With the default inline format, the `due` attribute and no existing fields, shortcuts expand like this:
 
 - `@today` → `[due:: YYYY-MM-DD]` for the current day
 - `@tomorrow` → `[due:: YYYY-MM-DD]` for the next day
@@ -108,13 +115,16 @@ You can still edit inline metadata directly, for example `[due:: 2026-10-20]` (o
 
 ## Commands
 
+See [command IDs and hotkeys](docs/TASK-METADATA.md#commands-and-hotkeys). On a canceled task, **Mark task as checked / unchecked** completes it; clicking its board checkbox reopens it.
+
 - **Open planning** — open the planning board
-- **Open todo report** — review completed tasks
+- **Open todo report** — review completed and canceled tasks
 - **Quick add task** — create a task in the configured destination
-- **Mark task as checked / unchecked** — toggle completion
-- **Mark task as ongoing / unchecked** — toggle in-progress status
+- **Mark task as checked / unchecked** — toggle completion and update or remove the status date
+- **Mark task as ongoing / unchecked** — toggle in-progress status and clear the status date
 - **Complete line attributes** — expand enabled date, priority, and custom shortcuts
 - **Set task due date** — choose, change, or remove the current task's due date
+- **Open compatibility center** — [check formats, preview changes or restore backups](docs/UPGRADE.md#optional-migration)
 
 ## Configuration
 
@@ -123,7 +133,7 @@ Open **Settings → Task Planner**. All preferences are on one page, in Obsidian
 - **Planning board:** maximum horizons per column, daily WIP limit and fuzzy search.
 - **Quick add:** destination, insertion point and task template.
 - **Horizons:** weekdays, week start, weeks, months, quarters and next year. Custom horizons use native add, edit, reorder and delete controls; edits are saved explicitly, and Cancel leaves the original untouched.
-- **Task attributes and @ shortcuts:** field names, automatic conversion and custom expansions.
+- **Task attributes and @ shortcuts:** format for new fields, field names, automatic conversion and custom expansions.
 - **Indexing:** excluded folders, applied immediately without restarting.
 - **Undo and Follow-up tasks:** history limits, notifications and what follow-ups copy.
 
@@ -136,7 +146,7 @@ Existing preferences and custom lists are preserved on upgrade; no notes are rew
 - Requires **Obsidian 1.13.4 or newer** as of Task Planner 2.2.0, the first public desktop release with the canonical settings API. Task Planner 2.1.0 remains available for older hosts.
 - Desktop only
 - Stores tasks in user-owned Markdown files
-- Uses inline fields for planning metadata
+- Reads supported Tasks emoji and inline fields; Planner-specific fields stay inline
 - Does not require Dataview or an external service
 
 Task Planner updates the specific source task when you change it from the board. Keep normal vault backups or version control as you would for any tool that edits notes.

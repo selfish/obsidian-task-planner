@@ -24,6 +24,9 @@ describe("date-utils", () => {
         day: jest.fn().mockReturnValue(3), // Wednesday
         clone: jest.fn().mockReturnThis(),
         add: jest.fn().mockReturnThis(),
+        year: () => 2026,
+        month: () => 1,
+        date: () => 2,
         format: jest.fn().mockReturnValue("2026-02-02"), // Next Monday
       };
       mockMoment.mockReturnValue({
@@ -121,6 +124,9 @@ describe("date-utils", () => {
       const createMockMoment = (formatted: string) => ({
         startOf: jest.fn().mockReturnThis(),
         add: jest.fn().mockReturnThis(),
+        year: () => Number(formatted.slice(0, 4)),
+        month: () => Number(formatted.slice(5, 7)) - 1,
+        date: () => Number(formatted.slice(-2)),
         format: jest.fn().mockReturnValue(formatted),
       });
       mockMoment.mockReturnValue(createMockMoment("2026-01-29") as unknown as ReturnType<typeof moment>);
@@ -159,6 +165,9 @@ describe("date-utils", () => {
         day: jest.fn().mockReturnValue(3), // Wednesday
         clone: jest.fn().mockReturnThis(),
         add: jest.fn().mockReturnThis(),
+        year: () => 2026,
+        month: () => 1,
+        date: () => 2,
         format: jest.fn().mockReturnValue("2026-02-02"),
         startOf: jest.fn().mockReturnThis(),
       };
@@ -192,6 +201,9 @@ describe("date-utils", () => {
       const createMockMoment = (formatted: string) => ({
         add: jest.fn().mockReturnThis(),
         startOf: jest.fn().mockReturnThis(),
+        year: () => Number(formatted.slice(0, 4)),
+        month: () => Number(formatted.slice(5, 7)) - 1,
+        date: () => Number(formatted.slice(-2)),
         format: jest.fn().mockReturnValue(formatted),
       });
       mockMoment.mockReturnValue(createMockMoment("2026-02-01") as unknown as ReturnType<typeof moment>);

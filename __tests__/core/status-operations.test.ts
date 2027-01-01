@@ -171,9 +171,9 @@ describe('StatusOperations', () => {
         expect(result).toBe('- [ ] Task [priority:: high]');
       });
 
-      it('should convert @critical to [priority:: critical]', () => {
+      it('should convert @critical to [priority:: highest]', () => {
         const result = operations.convertAttributes('- [ ] Task @critical');
-        expect(result).toBe('- [ ] Task [priority:: critical]');
+        expect(result).toBe('- [ ] Task [priority:: highest]');
       });
 
       it('should convert @medium to [priority:: medium]', () => {
@@ -193,7 +193,7 @@ describe('StatusOperations', () => {
 
       it('should convert priority case-insensitively (@Critical)', () => {
         const result = operations.convertAttributes('- [ ] Task @Critical');
-        expect(result).toBe('- [ ] Task [priority:: critical]');
+        expect(result).toBe('- [ ] Task [priority:: highest]');
       });
 
       it('should convert priority case-insensitively (@HIGH)', () => {
@@ -298,12 +298,12 @@ describe('StatusOperations', () => {
         expect(new StatusOperations(DEFAULT_SETTINGS).convertAttributes(source)).toBe(expected);
       });
 
-      it('updates only the last applicable metadata field for a conflicting shortcut', () => {
-        expect(new StatusOperations(DEFAULT_SETTINGS).convertAttributes('- [ ] Task (priority:: low) [priority:: medium] @high')).toBe('- [ ] Task (priority:: low) [priority:: high]');
+      it('leaves conflicting fields and shortcut for manual resolution', () => {
+        expect(new StatusOperations(DEFAULT_SETTINGS).convertAttributes('- [ ] Task (priority:: low) [priority:: medium] @high')).toBe('- [ ] Task (priority:: low) [priority:: medium] @high');
       });
 
-      it('preserves earlier duplicate targets when a later alias changes the effective value', () => {
-        expect(new StatusOperations(DEFAULT_SETTINGS).convertAttributes('- [ ] Task (priority:: low) [priority:: medium] [high:: marker]')).toBe('- [ ] Task (priority:: low) [priority:: high]');
+      it('does not overwrite conflicting priorities for an alias', () => {
+        expect(new StatusOperations(DEFAULT_SETTINGS).convertAttributes('- [ ] Task (priority:: low) [priority:: medium] [high:: marker]')).toBe('- [ ] Task (priority:: low) [priority:: medium] [high:: marker]');
       });
 
       it.each([

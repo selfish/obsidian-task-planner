@@ -21,11 +21,13 @@ import { createAutoConvertExtension } from "./editor";
 import { isTaskLine } from "./editor/due-date-edit";
 import { DueDateSuggest } from "./editor/due-date-suggest";
 import { ConsoleLogger, LogLevel, ObsidianFile, saveSettingsWithRetry, showErrorNotice, showInfoNotice } from "./lib";
+import { same, type Defaults } from "./lib/migration-session";
 import { DEFAULT_SETTINGS, parseTaskPlannerSettings, TaskPlannerSettings, TaskPlannerSettingsTab } from "./settings";
 import { Logger } from "./types";
 import { DueDateEditor } from "./ui/due-date-modal";
 import { OnboardingModal } from "./ui/onboarding-modal";
 import { QuickAddModal } from "./ui/quick-add-modal";
+import { TaskMigrationModal } from "./ui/task-migration-modal";
 import { PlanningView, TodoListView, TodoReportView } from "./views";
 
 export default class TaskPlannerPlugin extends Plugin {
@@ -34,6 +36,8 @@ export default class TaskPlannerPlugin extends Plugin {
   fileTaskParser!: FileTaskParser<TFile>;
   folderTaskParser!: FolderTaskParser<TFile>;
   taskIndex!: TaskIndex<TFile>;
+  private wizard?: TaskMigrationModal;
+  private onboarding?: OnboardingModal;
   private settingsWritesBlockedForDowngrade = false;
   private hasWarnedAboutBlockedSettingsWrite = false;
 
@@ -64,6 +68,11 @@ export default class TaskPlannerPlugin extends Plugin {
     const quickAddCommand = new QuickAddCommand(() => this.openQuickAddModal());
     const statusOperations = new StatusOperations(this.settings);
 
+    this.addCommand({
+      id: "review-task-metadata",
+      name: "Open compatibility center",
+      callback: () => this.reviewMetadata(),
+    });
     this.addCommand(new ToggleTaskCommand(statusOperations));
     this.addCommand(new CompleteLineCommand(statusOperations));
     const dueDateEditor = new DueDateEditor(this.app, () => this.settings);
@@ -131,11 +140,13 @@ export default class TaskPlannerPlugin extends Plugin {
     });
 
     this.registerView(PlanningView.viewType, (leaf) => {
-      const view = new PlanningView(
+      const view: PlanningView = new PlanningView(
         {
           logger: this.logger,
           taskIndex: this.taskIndex,
           onQuickAdd: () => this.openQuickAddModal(),
+          onReviewMetadata: () => this.reviewMetadata(),
+          onResolve: (files, automatic) => this.resolveConflicts(view, files, automatic),
         },
         this.settings,
         leaf
@@ -250,16 +261,57 @@ export default class TaskPlannerPlugin extends Plugin {
   }
 
   private showOnboardingModal(): void {
-    const modal = new OnboardingModal(this.app, this.settings, (addedExamples: boolean) => {
-      this.settings.hasSeenOnboarding = true;
-      void this.saveSettings().then(() => {
-        if (addedExamples) {
-          // Refresh planning views to show the newly added example tasks
-          this.refreshPlanningViews();
-        }
-      });
-    });
-    modal.open();
+    this.onboarding = new OnboardingModal(
+      this.app,
+      this.settings,
+      (action) => {
+        this.settings.hasSeenOnboarding = true;
+        void this.saveSettings()
+          .catch(() => {
+            this.settings.hasSeenOnboarding = false;
+          })
+          .finally(() => {
+            if (!this.onboarding) return;
+            if (action === "board") void this.openPlanningView();
+          });
+      },
+      this.manifest.name
+    );
+    this.onboarding.open();
+  }
+
+  private resolveConflicts(view: PlanningView, files: ReadonlySet<TFile>, automatic: boolean): void {
+    // Remember only whether we introduced this guide. The index owns all issue state.
+    const key = "task-planner:conflicts-introduced";
+    if (automatic && (this.settingsWritesBlockedForDowngrade || !this.manifest.dir || this.app.loadLocalStorage(key) || this.app.workspace.getActiveViewOfType(PlanningView) !== view || view.containerEl.ownerDocument.querySelector(".modal-container"))) return;
+    if (this.wizard?.containerEl.isConnected) return;
+    this.reviewMetadata(files);
+    if (this.wizard?.containerEl.isConnected) this.app.saveLocalStorage(key, true);
+  }
+
+  reviewMetadata(affected?: ReadonlySet<TFile>): void {
+    if (this.settingsWritesBlockedForDowngrade || !this.manifest.dir) {
+      showErrorNotice("Cannot migrate with newer settings or an unknown plugin folder.");
+      return;
+    }
+    if (this.wizard?.containerEl.isConnected) return;
+    const dialog: TaskMigrationModal = new TaskMigrationModal(this.app, this.settings, this.manifest.dir, (from, to) => this.changeDefaults(dialog, from, to), affected);
+    this.wizard = dialog;
+    dialog.open();
+  }
+
+  private async changeDefaults(dialog: TaskMigrationModal, from: Defaults, to: Defaults): Promise<void> {
+    const raw: unknown = await this.loadData();
+    const current = parseTaskPlannerSettings(raw);
+    if (this.wizard !== dialog || !dialog.containerEl.isConnected || this.settingsWritesBlockedForDowngrade || current.version > DEFAULT_SETTINGS.version || !same(this.settings, from) || !same(current, from) || (raw != null && (typeof raw !== "object" || Array.isArray(raw))))
+      throw new Error("Settings changed");
+    // Change only the two approved keys. Don't serialize normalized defaults over
+    // unknown or legacy configuration in a vault upgraded from an older release.
+    await this.saveData({ ...((raw ?? {}) as object), ...to });
+    const stored: unknown = await this.loadData();
+    if (!stored || typeof stored !== "object" || !same(stored as Defaults, to) || !same(this.settings, from)) throw new Error("Unverified defaults");
+    Object.assign(this.settings, to);
+    this.refreshPlanningViews();
   }
 
   private checkNativeMenusSetting(): void {
@@ -281,7 +333,12 @@ export default class TaskPlannerPlugin extends Plugin {
     }
   }
 
-  onunload(): void {}
+  onunload(): void {
+    this.wizard?.close();
+    this.wizard = undefined;
+    this.onboarding?.close();
+    this.onboarding = undefined;
+  }
 
   async loadSettings(): Promise<void> {
     const loaded: unknown = await this.loadData();

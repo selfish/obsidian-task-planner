@@ -185,6 +185,15 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
       ]),
       this.horizonList(),
       group("Task attributes", [
+        {
+          name: "Compatibility center",
+          desc: "Match Planner to Tasks, review older fields or restore a backup.",
+          aliases: ["migration", "Dataview", "emoji"],
+          render: (setting) => {
+            setting.controlEl.createEl("button", { text: "Formats and backups", cls: "tp-open-center", attr: { type: "button" } }).onclick = () => this.plugin.reviewMetadata();
+          },
+        },
+        this.dropdown("taskFormat", "New task metadata", "For tasks without shared fields. For plain text, select Dataview here and in Tasks. No Dataview plugin required.", { dataview: "Dataview", emoji: "Tasks emoji" }),
         this.text("dueDateAttribute", "Due date attribute", "Markdown field used for due dates, for example [due:: 2026-10-20]. Existing note text is not renamed.", attributeError),
         this.text("completedDateAttribute", "Completed date attribute", "Markdown field written when completing a task. Existing note text is not renamed.", attributeError),
         this.text("selectedAttribute", "Pinned attribute", "Markdown field used to pin a task. Existing note text is not renamed.", attributeError),
@@ -193,7 +202,7 @@ export class TaskPlannerSettingsTab extends PluginSettingTab {
         this.toggle("atShortcutSettings.enableAtShortcuts", "Enable @-shortcuts", "Expand shortcuts with Complete line attributes or automatically when leaving a line."),
         this.toggle("autoConvertAttributes", "Auto-convert", "Convert shortcuts when leaving a task line. Turn off to use only the command.", shortcutsOff),
         this.toggle("atShortcutSettings.enableDateShortcuts", "Date shortcuts", "Enable @today, @tomorrow, weekday shortcuts and the @date picker.", shortcutsOff),
-        this.toggle("atShortcutSettings.enablePriorityShortcuts", "Priority shortcuts", "Enable @critical, @high, @medium, @low and @lowest.", shortcutsOff),
+        this.toggle("atShortcutSettings.enablePriorityShortcuts", "Priority shortcuts", "Enable @highest, @critical, @high, @medium, @low and @lowest.", shortcutsOff),
         this.toggle("atShortcutSettings.enableBuiltinShortcuts", "Pinned shortcut", "Enable @selected to pin tasks with your configured pinned attribute.", shortcutsOff),
       ]),
       this.shortcutList(),

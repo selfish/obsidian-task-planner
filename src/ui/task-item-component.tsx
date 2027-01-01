@@ -11,7 +11,7 @@ import { FileOperations } from "../core/operations/file-operations";
 import { FollowUpCreator } from "../core/services/follow-up-creator";
 import { showSuccessNotice, showErrorNotice } from "../lib/user-notice";
 import { Consts } from "../types/constants";
-import { TaskItem, TaskStatus, getTaskId } from "../types/task";
+import { TaskItem, TaskStatus, getTaskId, editsPaused } from "../types/task";
 import { getAllDateOptions } from "../utils/date-utils";
 import { getDueDateInfo } from "../utils/due-date-utils";
 import { getFileDisplayName, setFrontmatterProperty, removeFrontmatterProperty } from "../utils/file-utils";
@@ -115,7 +115,7 @@ function getPriority(attributes: Record<string, string | boolean> | undefined): 
   if (typeof priorityAttr === "string") {
     const normalized = priorityAttr.toLowerCase();
     if (["critical", "highest", "high", "medium", "low", "lowest"].includes(normalized)) {
-      return normalized;
+      return normalized === "critical" ? "highest" : normalized;
     }
   }
   return null;
@@ -176,17 +176,20 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
 
   function onClickContainer(ev: React.MouseEvent<HTMLDivElement, MouseEvent>): void {
     if (ev.defaultPrevented) return;
+    ev.stopPropagation();
     void openFileAsync(todo.file.file, todo.line || 0, ev.altKey || ev.ctrlKey || ev.metaKey);
   }
 
   function onAuxClickContainer(evt: React.MouseEvent): void {
     if (evt.defaultPrevented) return;
+    evt.stopPropagation();
+    if (paused) return;
 
     const menu = new Menu();
     (menu as Menu & { dom: HTMLElement }).dom.addClass("task-planner-menu");
     const isCompleted = todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled;
     const isPinned = !!todo.attributes?.[settings.selectedAttribute];
-    const currentPriority = todo.attributes?.["priority"];
+    const currentPriority = getPriority(todo.attributes);
 
     // Helper to create submenu using Obsidian's internal API (not public but widely used)
     const addSubmenu = (item: unknown): Menu => (item as { setSubmenu: () => Menu }).setSubmenu();
@@ -207,7 +210,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
           item.setIcon(s.icon);
           item.onClick(() => {
             const updatedTodo = { ...todo, status: s.status };
-            void fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute);
+            void Promise.resolve(fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute)).catch(showErrorNotice);
           });
         });
       }
@@ -219,7 +222,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
       item.setTitle(isPinned ? "Unpin" : "Pin to top");
       item.setIcon("pin");
       item.onClick(() => {
-        void fileOperations.updateAttribute(todo, settings.selectedAttribute, !isPinned);
+        void Promise.resolve(fileOperations.updateAttribute(todo, settings.selectedAttribute, !isPinned)).catch(showErrorNotice);
       });
     });
 
@@ -227,7 +230,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
     if (!isCompleted) {
       menu.addSeparator();
       const priorities = [
-        { name: "critical", label: "Critical", icon: "zap" },
+        { name: "highest", label: "Highest", icon: "zap" },
         { name: "high", label: "High", icon: "chevron-up" },
         { name: "medium", label: "Medium", icon: "minus" },
         { name: "low", label: "Low", icon: "chevron-down" },
@@ -238,7 +241,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
           menu.addItem((item) => {
             item.setTitle(p.label);
             item.setIcon(p.icon);
-            item.onClick(() => void fileOperations.updateAttribute(todo, "priority", p.name));
+            item.onClick(() => void Promise.resolve(fileOperations.updateAttribute(todo, "priority", p.name)).catch(showErrorNotice));
           });
         }
       }
@@ -246,7 +249,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         menu.addItem((item) => {
           item.setTitle("Clear priority");
           item.setIcon("x");
-          item.onClick(() => void fileOperations.removeAttribute(todo, "priority"));
+          item.onClick(() => void Promise.resolve(fileOperations.removeAttribute(todo, "priority")).catch(showErrorNotice));
         });
       }
     }
@@ -303,9 +306,9 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
       const sub = addSubmenu(item);
       addDateOptionsToMenu(sub, (date) => {
         if (date === null) {
-          void fileOperations.removeAttribute(todo, settings.dueDateAttribute);
+          void Promise.resolve(fileOperations.removeAttribute(todo, settings.dueDateAttribute)).catch(showErrorNotice);
         } else {
-          void fileOperations.updateAttribute(todo, settings.dueDateAttribute, date);
+          void Promise.resolve(fileOperations.updateAttribute(todo, settings.dueDateAttribute, date)).catch(showErrorNotice);
         }
       });
     });
@@ -346,7 +349,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         menu.addItem((item) => {
           item.setTitle(`Remove #${tag}`);
           item.setIcon("cross");
-          item.onClick(() => void fileOperations.removeTag(todo, tag));
+          item.onClick(() => void Promise.resolve(fileOperations.removeTag(todo, tag)).catch(showErrorNotice));
         });
       }
     }
@@ -374,7 +377,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         item.setTitle("Stop ignoring task");
         item.setIcon("eye");
         item.onClick(() => {
-          void fileOperations.removeAttribute(todo, "ignore");
+          void Promise.resolve(fileOperations.removeAttribute(todo, "ignore")).catch(showErrorNotice);
           showSuccessNotice("Task will now appear in planning views");
         });
       });
@@ -384,7 +387,7 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
         item.setTitle("Ignore task");
         item.setIcon("eye-off");
         item.onClick(() => {
-          void fileOperations.updateAttribute(todo, "ignore", true);
+          void Promise.resolve(fileOperations.updateAttribute(todo, "ignore", true)).catch(showErrorNotice);
           showSuccessNotice("Task ignored");
         });
       });
@@ -404,35 +407,54 @@ export function TodoItemComponent({ todo, deps, dontCrossCompleted, hideFileRef,
   function onDragStart(ev: React.DragEvent): void {
     // Stop propagation to prevent parent cards from overwriting drag data
     ev.stopPropagation();
+    if (paused) {
+      ev.preventDefault();
+      return;
+    }
     const id = getTaskId(todo);
     ev.dataTransfer.setData(Consts.TaskItemDragType, id);
   }
 
   const isSelected = !!todo.attributes?.[settings.selectedAttribute];
-  const priority = getPriority(todo.attributes);
+  const duplicate = typeof todo.attention === "object" ? todo.attention.duplicate : undefined;
+  const priority = duplicate === "priority" ? undefined : getPriority(todo.attributes);
   const isCompleted = todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled;
   const isTaskIgnored = todo.attributes?.["ignore"] === true || todo.attributes?.["ignore"] === "true";
   const isFileIgnored = todo.file.shouldIgnore?.() === true;
-  const cardClasses = ["card", isCompleted && "completed"].filter(Boolean).join(" ");
+  const paused = editsPaused(todo);
+  const cardClasses = ["card", paused && "tp-paused", isCompleted && "completed"].filter(Boolean).join(" ");
   const textClasses = ["text", !dontCrossCompleted && isCompleted && "completed"].filter(Boolean).join(" ");
 
   // Show due date badge in the in-progress column
-  const showDueDateBadge = columnType === "today-in-progress";
+  const showDueDateBadge = columnType === "today-in-progress" && duplicate !== "due";
   const dueDate = showDueDateBadge ? findTaskDate(todo, settings.dueDateAttribute) : null;
 
   function onKeyDown(ev: React.KeyboardEvent<HTMLDivElement>): void {
+    if (ev.target !== ev.currentTarget || ev.defaultPrevented) return;
     if (ev.key === "Enter" || ev.key === " ") {
+      ev.stopPropagation();
       ev.preventDefault();
       void openFileAsync(todo.file.file, todo.line || 0, ev.altKey || ev.ctrlKey || ev.metaKey);
     }
   }
 
   return (
-    <div className={cardClasses} draggable="true" onDragStart={onDragStart} onClick={onClickContainer} onAuxClick={onAuxClickContainer} onKeyDown={onKeyDown} tabIndex={0} role="button" aria-label={`Task: ${todo.text}`}>
+    <div className={cardClasses} draggable={!paused} onDragStart={onDragStart} onClick={onClickContainer} onAuxClick={onAuxClickContainer} onKeyDown={onKeyDown} tabIndex={0} role="button" aria-label={paused ? `Edits paused. Open note: ${todo.text}` : `Task: ${todo.text}`}>
       <div className="content">
-        <TodoStatusComponent todo={todo} deps={{ logger: deps.logger, app: app }} settings={settings} />
+        {paused ? (
+          <span
+            className="tp-lock"
+            aria-hidden="true"
+            ref={(node) => {
+              if (node) setIcon(node, "lock-keyhole");
+            }}
+          />
+        ) : (
+          <TodoStatusComponent todo={todo} deps={{ logger: deps.logger, app: app }} settings={settings} />
+        )}
         <div className="body">
           <MarkdownText text={todo.text} app={app} sourcePath={todo.file.file.path} className={textClasses} />
+          {paused && <div className="tp-repair">{duplicate === "due" ? "Due date conflict" : duplicate === "priority" ? "Priority conflict" : "Repeated field"} · Open note</div>}
           {!hideFileRef && <div className="file-ref">{fileDisplayName}</div>}
           {(priority || isSelected || isFileIgnored || isTaskIgnored || dueDate) && (
             <div className="meta">

@@ -99,7 +99,7 @@ describe("canonical settings", () => {
     const { items, controls } = setup();
     expect(items.every((item) => "type" in item && ["group", "list"].includes(item.type))).toBe(true);
     for (const item of items) {
-      if ("items" in item) for (const child of item.items ?? []) if ("render" in child) expect(child.name).toBe("Visible days");
+      if ("items" in item) for (const child of item.items ?? []) if ("render" in child) expect(["Visible days", "Compatibility center"]).toContain(child.name);
     }
     const collectionKeys = ["customHorizons", "ignoredFolders", "atShortcutSettings.customShortcuts"];
     const weekdayKeys = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(day => `horizonVisibility.show${day}`);

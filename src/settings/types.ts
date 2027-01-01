@@ -85,6 +85,7 @@ export interface TaskPlannerSettings {
   ignoreArchivedTasks: boolean;
   dailyWipLimit: number;
   maxHorizonsPerColumn: number; // 0 = automatic (2 normally, 3 in Future focus), 1-6 = cap
+  taskFormat: "dataview" | "emoji";
   dueDateAttribute: string;
   completedDateAttribute: string;
   selectedAttribute: string;
@@ -108,7 +109,8 @@ export const DEFAULT_SETTINGS: TaskPlannerSettings = {
   dailyWipLimit: 8,
   maxHorizonsPerColumn: 0,
   dueDateAttribute: "due",
-  completedDateAttribute: "completed",
+  taskFormat: "dataview",
+  completedDateAttribute: "completion",
   selectedAttribute: "selected",
   fuzzySearch: false,
   autoConvertAttributes: true,
@@ -236,6 +238,7 @@ export function parseTaskPlannerSettings(value: unknown): TaskPlannerSettings {
     ignoreArchivedTasks: booleanValue(loaded, "ignoreArchivedTasks", DEFAULT_SETTINGS.ignoreArchivedTasks),
     dailyWipLimit: numberValue(loaded, "dailyWipLimit", DEFAULT_SETTINGS.dailyWipLimit, (number) => Number.isFinite(number) && number >= 0),
     maxHorizonsPerColumn: numberValue(loaded, "maxHorizonsPerColumn", DEFAULT_SETTINGS.maxHorizonsPerColumn, (number) => Number.isInteger(number) && number >= 0 && number <= 6),
+    taskFormat: loaded.taskFormat === "emoji" ? "emoji" : "dataview",
     dueDateAttribute: stringValue(loaded, "dueDateAttribute", DEFAULT_SETTINGS.dueDateAttribute),
     completedDateAttribute: stringValue(loaded, "completedDateAttribute", DEFAULT_SETTINGS.completedDateAttribute),
     selectedAttribute: stringValue(loaded, "selectedAttribute", DEFAULT_SETTINGS.selectedAttribute),

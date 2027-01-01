@@ -4,6 +4,25 @@ All notable changes to Task Planner are documented here. The project follows [Se
 
 ## [Unreleased]
 
+## [3.0.0] - 2027-01-01
+
+### Read before upgrading from 2.2.2
+
+**No migration is required. Ordinary edits can change the Markdown other tools read.** Update Planner and Tasks in either order. For plain text, choose Dataview in both plugins. See the [upgrade guide](docs/UPGRADE.md) and [metadata reference](docs/TASK-METADATA.md).
+
+### Potentially breaking changes
+
+- Recognized Tasks emoji now affect planning, display and reports even in untouched notes. Low priority sorts below tasks with no priority. Highest still accepts `critical`, but the menu, `@critical`, `@highest` and copied top priorities can now produce `highest` or `🔺`.
+- New inline completion dates default to `completion` instead of `completed` when no preference was saved. Cancellation writes `cancelled` or `❌`. Planner's editor status commands now manage dates too. Reopening clears the status date. [Check queries and scripts](docs/UPGRADE.md#queries-and-scripts).
+- Repeated shared fields can block board and status edits. The due-date picker warns before replacing or removing duplicate due dates. Other conflicts need manual review.
+
+### Added
+
+- Read Tasks emoji and Dataview-style fields together. Choose the fallback for new fields in **New task metadata**. Neither plugin is required. Tasks still owns recurrence execution. Desktop Obsidian minimum remains 1.13.4.
+- First run now has a working demo instead of slides. Sample tasks are opt-in and never appended to an existing note.
+- The board flags conflicting fields automatically. Closing the guide leaves **Resolve conflict** visible until the issue clears. Only the affected cards pause. Repair duplicates without converting other fields or changing preferences. Older names and mixed formats are advisory.
+- **Open compatibility center** asks which format Tasks uses rather than guessing from your notes. It shows older fields and conflicts, and requires separate acknowledgment before switching away from the format you reported. Select each note and optionally update defaults. Verified plain-text backups may sync. [Restore](docs/UPGRADE.md#restore-a-note) requires unchanged converted text at the original path. Earlier writes can remain after an interruption.
+
 ## [2.2.2] - 2026-10-10
 
 ### Security
