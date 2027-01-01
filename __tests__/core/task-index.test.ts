@@ -58,6 +58,16 @@ describe('TaskIndex', () => {
     };
   });
 
+  it('distinguishes an empty loaded vault from an incomplete or failed first index', async () => {
+    const index = new TaskIndex(deps, settings);
+    expect(index.initialLoadComplete).toBe(false);
+    (mockFolderTodoParser.parseFiles as jest.Mock).mockRejectedValueOnce(new Error('unavailable'));
+    await index.filesLoaded([]);
+    expect(index.initialLoadComplete).toBe(false);
+    await index.filesLoaded([]);
+    expect(index.initialLoadComplete).toBe(true);
+  });
+
   describe('constructor', () => {
     it('should initialize with empty files array', () => {
       const index = new TaskIndex(deps, settings);

@@ -276,7 +276,11 @@ describe("real Obsidian vault smoke", function () {
       });
       await browser.waitUntil(async () => {
         const state = await snapshot();
-        return column(state, "Todo")?.text.includes("Calendar new day") && !state.report.some(item => item.title === "Future completion date");
+        // Board and report paint independently. The old heading disappearing
+        // can also mean the report is between renders, not that it is ready.
+        return column(state, "Todo")?.text.includes("Calendar new day") &&
+          state.report.some(item => item.title === "Sep 28 - Oct 1" && item.text.includes("Calendar future completion")) &&
+          !state.report.some(item => item.title === "Future completion date");
       }, { timeout: 5000, timeoutMsg: "Board/report real midnight timers did not refresh their calendars" });
       const after = await snapshot();
       assert.ok(column(after, "Overdue").text.includes("Calendar old day"));
@@ -290,7 +294,10 @@ describe("real Obsidian vault smoke", function () {
         document.dispatchEvent(new Event("visibilitychange"));
         window.dispatchEvent(new Event("focus"));
       });
-      await browser.waitUntil(async () => column(await snapshot(), "Todo")?.text.includes("Calendar next tomorrow"), { timeout: 5000 });
+      await browser.waitUntil(async () => {
+        const state = await snapshot();
+        return column(state, "Todo")?.text.includes("Calendar next tomorrow") && state.report.some(item => item.title === "Sep 28 - Oct 2");
+      }, { timeout: 5000 });
       const wake = await snapshot();
       assert.equal(wake.done, "0 done");
       assert.ok(wake.report.some(item => item.title === "Sep 28 - Oct 2"));
@@ -742,7 +749,7 @@ describe("real Obsidian vault smoke", function () {
     });
     assert.equal(result.staleNodeWasConnected, true);
 
-    const completedPattern = /^Inserted\r\n-   \[x\]\tTarget \(due:: 2026-08-02\) \[owner:: Alice\] ⏳ 2026-08-02 \[completed:: \d{4}-\d{2}-\d{2}\]\r\n  continuation \[note:: keep\]\r\n\r\n    loose continuation \(owner:: Bob\)\r\nUnrelated\r\n$/;
+    const completedPattern = /^Inserted\r\n-   \[x\]\tTarget \(due:: 2026-08-02\) \[owner:: Alice\] ⏳ 2026-08-02 \[completion:: \d{4}-\d{2}-\d{2}\]\r\n  continuation \[note:: keep\]\r\n\r\n    loose continuation \(owner:: Bob\)\r\nUnrelated\r\n$/;
     await browser.waitUntil(() => obsidianPage.read("Tasks.md").then((text) => completedPattern.test(text)), {
       timeout: 15000,
       timeoutMsg: "stale status mutation did not preserve the synthetic file",

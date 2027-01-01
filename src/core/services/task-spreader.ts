@@ -1,5 +1,5 @@
 import { TaskPlannerSettings, HorizonVisibility } from "../../settings/types";
-import { TaskItem, TaskStatus } from "../../types/task";
+import { editsPaused, TaskItem, TaskStatus } from "../../types/task";
 import { Moment } from "../../utils/moment";
 import { findTaskDate } from "../../utils/task-utils";
 
@@ -100,6 +100,7 @@ export function getSpreadWeight(task: TaskItem<unknown>): number {
  * Check if a task can be moved (not critical/highest priority).
  */
 export function canTaskBeMoved(task: TaskItem<unknown>, preserveCritical: boolean = true): boolean {
+  if (editsPaused(task)) return false;
   if (!preserveCritical) return true;
   const weight = getSpreadWeight(task);
   return weight > 0;

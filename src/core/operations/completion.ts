@@ -1,4 +1,4 @@
-import { moment, type Moment } from "../../utils";
+import { moment, taskDate, type Moment } from "../../utils";
 
 /**
  * Lightweight natural language date parser.
@@ -12,7 +12,7 @@ export class Completion {
   public static completeDate(prompt: string): string | null {
     const input = prompt.toLowerCase().trim();
     const result = this.parseDate(input);
-    return result ? result.format("YYYY-MM-DD") : null;
+    return result ? taskDate(result) : null;
   }
 
   private static parseDate(input: string): Moment | null {

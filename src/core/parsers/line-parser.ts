@@ -1,3 +1,4 @@
+import { appendField, duplicateKeys, asEmoji, emojiPattern, isEmoji, isShared, parseEmoji, semanticKey, type TaskField, type TaskFormat } from "./task-format";
 import { TaskPlannerSettings } from "../../settings";
 import { AttributesStructure, LineStructure } from "../../types";
 import { Completion } from "../operations/completion";
@@ -42,6 +43,7 @@ export class LineParser {
 
   // Returns null for unrecognized @ shortcuts (whitelist-based parsing)
   private parseSingleAttribute(matchStr: string): [string, string | boolean] | null {
+    if (isEmoji(matchStr)) return parseEmoji(matchStr);
     const dataviewRegex = /\[([^:[\]]+)::((?:(?!\[|\]).)+)\]|\(([^:()[\]]+)::([^()[\]]+)\)/;
     const dataviewMatch = dataviewRegex.exec(matchStr);
     if (dataviewMatch) {
@@ -97,7 +99,7 @@ export class LineParser {
     return `${open}${key}:: ${value}${close}`;
   }
 
-  private static readonly PRIORITY_SHORTCUTS = ["critical", "high", "medium", "low", "lowest"];
+  private static readonly PRIORITY_SHORTCUTS = ["highest", "critical", "high", "medium", "low", "lowest"];
 
   private static readonly HASHTAG_REGEX = /#([a-zA-Z][a-zA-Z0-9_-]*)/g;
   private static readonly ESCAPABLE_PUNCTUATION = /[!-/:-@[-`{-~]/;
@@ -113,14 +115,9 @@ export class LineParser {
   }
 
   // Priority shortcuts like @high are converted to [priority:: high]
-  parseAttributes(text: string): AttributesStructure {
-    const matches = [...text.matchAll(this.getAttributeRegex())];
-
+  parseAttributes(text: string, accepted = this.acceptedAttributes(text)): AttributesStructure {
     const res: Record<string, string | boolean> = {};
     const tags = this.parseHashtags(text);
-    if (matches.length === 0) return { textWithoutAttributes: text, attributes: res, tags };
-
-    const accepted = this.acceptedAttributes(text, matches);
     if (accepted.length === 0) return { textWithoutAttributes: text, attributes: res, tags };
     accepted.forEach(({ key: attrKey, value: attrValue }) => {
       if (LineParser.PRIORITY_SHORTCUTS.includes(attrKey) && attrValue === true) {
@@ -144,7 +141,12 @@ export class LineParser {
     return this.acceptedAttributes(text).map(({ key, value }) => [key, value]);
   }
 
-  private acceptedAttributes(text: string, matches: RegExpMatchArray[] = [...text.matchAll(this.getAttributeRegex())]): { match: RegExpMatchArray; key: string; value: string | boolean }[] {
+  private candidates(text: string): RegExpMatchArray[] {
+    return [...text.matchAll(this.getAttributeRegex()), ...text.matchAll(emojiPattern)].sort((a, b) => a.index - b.index);
+  }
+
+  acceptedAttributes(text: string, matches: RegExpMatchArray[] = this.candidates(text)): TaskField[] {
+    if (!matches.length) return [];
     const ignored = this.mergeSpans([...this.codeSpans(text), ...this.wikiLinkSpans(text), ...this.angleContextSpans(text), ...this.markdownLinkSpans(text, true), ...this.uriSpans(text), ...this.emailSpans(text)]);
     const containers = this.delimiterSpans(text, ignored);
     const accepted: { match: RegExpMatchArray; key: string; value: string | boolean }[] = [];
@@ -165,6 +167,20 @@ export class LineParser {
     return accepted;
   }
 
+  duplicates(text: string): string[] {
+    return duplicateKeys(this.acceptedAttributes(text));
+  }
+
+  formatFor(text: string): TaskFormat {
+    const shared = this.acceptedAttributes(text).filter(({ key, match }) => isShared(key) && !match[0].startsWith("@"));
+    if (!shared.length) return this.settings?.taskFormat ?? "dataview";
+    return shared.every(({ match }) => isEmoji(match[0])) ? "emoji" : "dataview";
+  }
+
+  serializeField(text: string, key: string, value: string | boolean): string {
+    return (this.formatFor(text) === "emoji" ? asEmoji(key, value) : undefined) ?? this.attributeToString(key, value);
+  }
+
   attributesToString(attributesStructure: AttributesStructure): string {
     const { textWithoutAttributes, attributes } = attributesStructure;
     const attributeStr = Object.keys(attributes)
@@ -182,7 +198,7 @@ export class LineParser {
     let matches = onlyShortcuts ? allMatches.filter((match) => match.shortcut) : allMatches;
     if (matches.length === 0) {
       if (onlyShortcuts || value === false || value === undefined) return text;
-      return `${text}${text && !/\s$/.test(text) ? " " : ""}${this.attributeToString(key, value)}`;
+      return appendField(text, this.serializeField(text, key, value));
     }
 
     let replacementMatch = value !== false && value !== undefined ? matches[0] : undefined;
@@ -206,7 +222,16 @@ export class LineParser {
     for (let index = matches.length - 1; index >= 0; index--) {
       const match = matches[index];
       const replacementKey = match.shortcut ? key : (this.parseSingleAttribute(text.slice(match.start, match.end))?.[0] ?? key);
-      const replacement = match === replacementMatch && value !== false && value !== undefined ? this.attributeToString(replacementKey, value, match.parenthesized) : "";
+      let replacement = "";
+      if (match === replacementMatch && value !== false && value !== undefined) {
+        const source = text.slice(match.start, match.end);
+        if (match.shortcut) replacement = this.serializeField(text, key, value);
+        else if (isEmoji(source)) {
+          const rendered = asEmoji(replacementKey, value);
+          if (!rendered) throw new Error("Value cannot be represented in Tasks emoji format");
+          replacement = rendered.includes(" ") ? source.slice(0, source.length - String(parseEmoji(source)?.[1]).length) + String(value) : rendered;
+        } else replacement = this.attributeToString(replacementKey, value, match.parenthesized);
+      }
       let end = match.end;
       let begin = match.start;
       if (!replacement) {
@@ -220,26 +245,12 @@ export class LineParser {
 
   /** Source spans shared with in-note editors; respects code, links and escapes. */
   attributeMatches(text: string, key: string): { start: number; end: number; parenthesized?: boolean; shortcut?: boolean }[] {
-    const ignored = this.mergeSpans([...this.codeSpans(text), ...this.wikiLinkSpans(text), ...this.angleContextSpans(text), ...this.markdownLinkSpans(text, true), ...this.uriSpans(text), ...this.emailSpans(text)]);
-    const containers = this.delimiterSpans(text, ignored);
-    const matches: { start: number; end: number; parenthesized?: boolean; shortcut?: boolean }[] = [...text.matchAll(/\[\s*([^:[\]]+?)\s*::\s*([^[\]]*)\]|\(\s*([^:()[\]]+?)\s*::\s*([^()[\]]*)\)/g)]
-      .filter((match) => this.parseSingleAttribute(match[0]) !== null)
-      .filter((match) => (match[1] ?? match[3]).trim().toLowerCase() === key.toLowerCase())
-      .filter((match) => !this.isInside(match.index, ignored) && !this.isEscaped(text, match.index))
-      .filter((match) => {
-        const separator = match.index + match[0].indexOf("::");
-        return !this.isEscaped(text, separator) && !this.isEscaped(text, separator + 1);
-      })
-      .filter((match) => containers.some(([start, end]) => start === match.index && end === match.index + match[0].length))
-      .map((match) => ({ start: match.index, end: match.index + match[0].length, parenthesized: match[0][0] === "(" }));
-
-    for (const { match, key: shortcutKey, value } of this.acceptedAttributes(text)) {
-      if (match[0][0] !== "@") continue;
-      const target = value === true && LineParser.PRIORITY_SHORTCUTS.includes(shortcutKey) ? "priority" : shortcutKey;
-      if (target.toLowerCase() === key.toLowerCase()) matches.push({ start: match.index, end: match.index + match[0].length, shortcut: true });
-    }
-
-    return Array.from(new Map(matches.map((match) => [`${match.start}:${match.end}`, match])).values()).sort((left, right) => left.start - right.start);
+    return this.acceptedAttributes(text).flatMap(({ match, key: source, value }) => {
+      const shortcut = match[0].startsWith("@");
+      const target = shortcut && value === true && LineParser.PRIORITY_SHORTCUTS.includes(source) ? "priority" : source;
+      if (semanticKey(target) !== semanticKey(key)) return [];
+      return [{ start: match.index, end: match.index + match[0].length, ...(shortcut ? { shortcut: true } : { parenthesized: match[0].startsWith("(") }) }];
+    });
   }
 
   appendTag(text: string, tag: string): string {
@@ -248,8 +259,9 @@ export class LineParser {
       const closer = text[start] === "[" ? "]" : ")";
       return text[end - 1] === closer && text.slice(start, end).includes("::") && !this.isInside(start, ignored);
     });
-    if (!attribute) return `${text}${text && !/\s$/.test(text) ? " " : ""}#${tag}`;
-    const [index] = attribute;
+    const symbol = this.acceptedAttributes(text).find(({ match }) => isEmoji(match[0]));
+    if (!attribute && !symbol) return appendField(text, `#${tag}`);
+    const index = Math.min(attribute?.[0] ?? text.length, symbol?.match.index ?? text.length);
     const before = text.slice(0, index);
     const after = text.slice(index);
     return `${before}${before && !/\s$/.test(before) ? " " : ""}#${tag}${after && !/^\s/.test(after) ? " " : ""}${after}`;

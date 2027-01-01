@@ -1,4 +1,4 @@
-import { moment, Moment } from "./moment";
+import { moment, Moment, taskDate } from "./moment";
 
 /**
  * Date option types for Reschedule and Follow-up menus
@@ -33,12 +33,12 @@ export const DATE_OPTIONS: DateOption[] = [
   {
     label: "Today",
     icon: "calendar-check",
-    getDate: () => moment().startOf("day").format("YYYY-MM-DD"),
+    getDate: () => taskDate(moment().startOf("day")),
   },
   {
     label: "Tomorrow",
     icon: "calendar-plus",
-    getDate: () => moment().add(1, "day").format("YYYY-MM-DD"),
+    getDate: () => taskDate(moment().add(1, "day")),
   },
 ];
 
@@ -46,12 +46,12 @@ export const DATE_OPTIONS_WEEK: DateOption[] = [
   {
     label: "Next week",
     icon: "calendar-range",
-    getDate: (firstWeekday) => getStartOfNextWeek(firstWeekday).format("YYYY-MM-DD"),
+    getDate: (firstWeekday) => taskDate(getStartOfNextWeek(firstWeekday)),
   },
   {
     label: "In a week",
     icon: "calendar-clock",
-    getDate: () => moment().add(1, "week").format("YYYY-MM-DD"),
+    getDate: () => taskDate(moment().add(1, "week")),
   },
 ];
 
@@ -59,12 +59,12 @@ export const DATE_OPTIONS_MONTH: DateOption[] = [
   {
     label: "Next month",
     icon: "calendar-days",
-    getDate: () => moment().add(1, "month").startOf("month").format("YYYY-MM-DD"),
+    getDate: () => taskDate(moment().add(1, "month").startOf("month")),
   },
   {
     label: "In a month",
     icon: "calendar-fold",
-    getDate: () => moment().add(1, "month").format("YYYY-MM-DD"),
+    getDate: () => taskDate(moment().add(1, "month")),
   },
 ];
 

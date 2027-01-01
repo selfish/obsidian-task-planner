@@ -1,6 +1,6 @@
 import { TaskPlannerSettings } from "../../settings/types";
-import { TaskItem } from "../../types/task";
-import { moment } from "../../utils/moment";
+import { TaskItem, TaskStatus } from "../../types/task";
+import { moment, taskDate } from "../../utils/moment";
 import { FileOperations } from "../operations/file-operations";
 
 export interface FollowUpOptions {
@@ -65,7 +65,7 @@ export class FollowUpCreator<T> {
 
     // Copy priority if setting is enabled
     if (this.settings.followUp.copyPriority && todo.attributes?.["priority"]) {
-      attributes["priority"] = todo.attributes["priority"];
+      attributes["priority"] = todo.attributes["priority"] === "critical" ? "highest" : todo.attributes["priority"];
     }
 
     return attributes;
@@ -86,9 +86,9 @@ export class FollowUpCreator<T> {
       line += ` #${tag}`;
     }
 
-    // Add Dataview attributes
+    // Write shared fields in the selected format
     for (const [key, value] of Object.entries(attributes)) {
-      line += ` [${key}:: ${value}]`;
+      line = this.fileOperations.lineParser.updateAttribute(line, key, value);
     }
 
     return line;
@@ -102,13 +102,13 @@ export class FollowUpCreator<T> {
    * Mark a task as complete by changing [ ] to [x] and adding completed date attribute
    */
   private markTaskComplete(line: string): string {
-    // Replace checkbox [ ] with [x]
-    const updatedLine = line.replace(/^(\s*-\s*)\[[ ]\]/, "$1[x]");
+    const parsed = this.fileOperations.lineParser.parseLine(line);
+    parsed.checkbox = "[x]";
 
     const completedAttr = this.settings.completedDateAttribute;
-    const completedDate = moment().format("YYYY-MM-DD");
-    const parsed = this.fileOperations.lineParser.parseLine(updatedLine);
-    parsed.line = this.fileOperations.lineParser.updateAttribute(parsed.line, completedAttr, completedDate);
+    const completedDate = taskDate(moment());
+
+    parsed.line = this.fileOperations.statusOperations.statusDate(parsed.line, TaskStatus.Complete, completedAttr, completedDate);
     return this.fileOperations.lineParser.lineToString(parsed);
   }
 

@@ -4,10 +4,11 @@ import * as React from "react";
 
 import { ColumnType } from "./planning-task-column";
 import { TodoItemComponent } from "./task-item-component";
+import { getTaskPriority } from "../core/services/task-spreader";
 import { TaskPlannerSettings } from "../settings/types";
 import { Consts } from "../types/constants";
 import { Logger } from "../types/logger";
-import { TaskItem, TaskStatus, getTaskId } from "../types/task";
+import { TaskItem, TaskStatus, getTaskId, editsPaused } from "../types/task";
 import { getFileDisplayName } from "../utils/file-utils";
 
 // Hook to get file display name with metadata cache updates
@@ -47,23 +48,22 @@ function GroupHeader({ file, app, onDragStart }: { file: TFile; app: App; onDrag
   };
 
   return (
-    <div className="header" draggable="true" onDragStart={onDragStart} onKeyDown={onKeyDown} tabIndex={0} role="group" aria-label={`File group: ${displayName}. Drag to move all tasks from this file.`}>
+    <div className="header" draggable="true" onDragStart={onDragStart} onKeyDown={onKeyDown} tabIndex={0} role="group" aria-label={`File group: ${displayName}. Drag to move editable tasks from this file.`}>
       {displayName}
     </div>
   );
 }
 
 function getPriorityValue(todo: TaskItem<TFile>): number {
-  if (!todo.attributes || !todo.attributes["priority"]) {
-    return 0;
-  }
-  const priority = todo.attributes["priority"] as string;
+  const priority = getTaskPriority(todo);
+  if (!priority) return 0;
   const priorities: Record<string, number> = {
+    highest: 10,
     critical: 10,
     high: 9,
     medium: 5,
-    low: 3,
-    lowest: -1,
+    low: -1,
+    lowest: -2,
   };
   return priorities[priority] || 0;
 }
@@ -133,11 +133,16 @@ export function TaskListComponent({ todos, deps, dontCrossCompleted }: TodoListC
   function onGroupDragStart(ev: React.DragEvent, fileTodos: TaskItem<TFile>[]): void {
     const sortedTodoIds = new Set(sortedTodos.map(getTaskId));
     const visibleIncompleteTodos = fileTodos.filter((todo) => {
+      if (editsPaused(todo)) return false;
       if (todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled) {
         return false;
       }
       return sortedTodoIds.has(getTaskId(todo));
     });
+    if (!visibleIncompleteTodos.length) {
+      ev.preventDefault();
+      return;
+    }
     const todoIds = visibleIncompleteTodos.map((todo) => getTaskId(todo)).join(Consts.TaskIdDelimiter);
     ev.dataTransfer.setData(Consts.TaskGroupDragType, todoIds);
   }

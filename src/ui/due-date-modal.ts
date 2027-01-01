@@ -4,6 +4,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 
 import { Completion } from "../core/operations/completion";
+import { LineParser } from "../core/parsers/line-parser";
 import { currentDueDate, editDueDate, isTaskLine } from "../editor/due-date-edit";
 import { TaskPlannerSettings } from "../settings/types";
 
@@ -68,6 +69,9 @@ export class DueDateEditor {
     if (!isTaskLine(snapshot, cursor.line)) return null;
     const original = editor.getLine(cursor.line);
     const settings = structuredClone(this.getSettings());
+    if (new LineParser(settings).duplicates(original).includes(settings.dueDateAttribute.toLowerCase())) {
+      new Notice("Multiple due dates. Saving or removing a date will replace all of them.");
+    }
     return {
       initialDate: currentDueDate(original, settings),
       apply: (date) => {

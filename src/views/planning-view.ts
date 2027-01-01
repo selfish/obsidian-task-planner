@@ -1,6 +1,6 @@
 import { Root } from "react-dom/client";
 
-import { ItemView, Platform, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Platform, TFile, WorkspaceLeaf } from "obsidian";
 
 import { TaskIndex } from "../core";
 import { TaskPlannerSettings } from "../settings";
@@ -12,6 +12,8 @@ export interface PlanningViewDeps {
   logger: Logger;
   taskIndex: TaskIndex<TFile>;
   onQuickAdd?: () => void;
+  onReviewMetadata?: () => void;
+  onResolve?: (files: ReadonlySet<TFile>, automatic: boolean) => void;
 }
 
 export class PlanningView extends ItemView {
@@ -38,6 +40,12 @@ export class PlanningView extends ItemView {
 
   getIcon(): string {
     return "calendar-glyph";
+  }
+
+  onPaneMenu(menu: Menu, source: string): void {
+    super.onPaneMenu(menu, source);
+    const review = this.deps.onReviewMetadata;
+    if (review && source === "more-options") menu.addItem((item) => item.setTitle("Compatibility center").setIcon("list-checks").onClick(review));
   }
 
   onOpen(): Promise<void> {

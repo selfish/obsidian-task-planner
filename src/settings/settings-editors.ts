@@ -135,7 +135,7 @@ export function editShortcut(app: App, existing: CustomAtShortcut | undefined, s
     },
     async () => {
       if (!/^\w+$/.test(draft.keyword)) return "Use a keyword containing English letters, numbers, or underscores.";
-      if (draft.keyword !== existing?.keyword.toLowerCase() && (["selected", "critical", "high", "medium", "low", "lowest"].includes(draft.keyword) || Completion.completeDate(draft.keyword) !== null)) return "That keyword is reserved for a built-in shortcut.";
+      if (draft.keyword !== existing?.keyword.toLowerCase() && (["selected", "critical", "highest", "high", "medium", "low", "lowest"].includes(draft.keyword) || Completion.completeDate(draft.keyword) !== null)) return "That keyword is reserved for a built-in shortcut.";
       if (!draft.targetAttribute || /[\s[\]():]/u.test(draft.targetAttribute)) return "Use an attribute name without spaces, brackets, parentheses, or colons.";
       if (draft.value !== true && (!draft.value.trim() || /[\r\n[\]]/u.test(draft.value))) return "Enter a value without line breaks or brackets.";
       if (shortcuts.some((shortcut) => shortcut !== existing && shortcut.keyword.toLowerCase() === draft.keyword)) return "That keyword already has a custom shortcut.";

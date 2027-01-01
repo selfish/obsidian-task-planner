@@ -3,6 +3,7 @@ import { App, Menu, TFile, setIcon } from "obsidian";
 import * as React from "react";
 
 import { FileOperations } from "../core/operations/file-operations";
+import { showErrorNotice } from "../lib/user-notice";
 import { TaskPlannerSettings } from "../settings/types";
 import { Logger } from "../types/logger";
 import { TaskItem, TaskStatus, getTaskId } from "../types/task";
@@ -53,8 +54,7 @@ export function TodoStatusComponent({ todo, deps, settings }: TodoStatusComponen
       item.setTitle(label);
       item.setIcon(icon);
       item.onClick(() => {
-        todo.status = status;
-        void fileOperations.updateTaskStatus(todo, settings.completedDateAttribute);
+        void Promise.resolve(fileOperations.updateTaskStatus({ ...todo, status }, settings.completedDateAttribute)).catch(showErrorNotice);
       });
     });
   };
@@ -80,7 +80,7 @@ export function TodoStatusComponent({ todo, deps, settings }: TodoStatusComponen
     const wasCompleted = todo.status === TaskStatus.Complete || todo.status === TaskStatus.Canceled;
     const newStatus = wasCompleted ? TaskStatus.Todo : TaskStatus.Complete;
     const updatedTodo = { ...todo, status: newStatus };
-    void fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute);
+    void Promise.resolve(fileOperations.updateTaskStatus(updatedTodo, settings.completedDateAttribute)).catch(showErrorNotice);
   };
 
   const onclick = (evt: React.MouseEvent) => {

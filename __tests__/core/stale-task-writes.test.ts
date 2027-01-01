@@ -318,7 +318,7 @@ describe("atomic stale task writes", () => {
       newStatus: TaskStatus.Canceled,
     });
 
-    expect(file.content()).toMatch(/^- \[-\] Target #keep \[due:: 2026-08-11\] \[completed:: \d{4}-\d{2}-\d{2}\]$/);
+    expect(file.content()).toMatch(/^- \[-\] Target #keep \[due:: 2026-08-11\] \[cancelled:: \d{4}-\d{2}-\d{2}\]$/);
     expect(file.processContent).toHaveBeenCalledTimes(3);
   });
 
