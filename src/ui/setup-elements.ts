@@ -1,10 +1,9 @@
 import { setIcon } from "obsidian";
 
 export function el<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
-  const node = parent.ownerDocument.createElement(tag);
+  const node = parent.createEl(tag);
   if (cls) node.className = cls;
   if (text) node.textContent = text;
-  parent.appendChild(node);
   return node;
 }
 export function icon(parent: HTMLElement, name: string) {
