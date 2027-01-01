@@ -192,7 +192,7 @@ test('launcher XML parser retains release-feed attributes, repeated entries and 
 // plugin dependencies or globally replace parsers used by unrelated tools.
 test('coverage loader resolves the patched, sprintf-free YAML dependency', () => {
   const loaderRequire = createRequire(require.resolve('@istanbuljs/load-nyc-config'));
-  assert.equal(loaderRequire('js-yaml/package.json').version, '4.3.2');
+  assert.equal(loaderRequire('js-yaml/package.json').version, '4.3.3');
   assert.equal(require('source-map-js/package.json').version, '1.2.2');
 });
 
