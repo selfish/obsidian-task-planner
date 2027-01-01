@@ -99,7 +99,7 @@
       "moment": "2.31.0"
     },
     "@istanbuljs/load-nyc-config": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "4.3.3"
     },
     "@jest/reporters@30.5.2": {
       "glob": "14.0.6"
